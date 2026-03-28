@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RCS Revenue Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #008060;
+    --green-light: #e3f1ec;
+    --green-dark: #004c3f;
+    --surface: #f6f6f7;
+    --surface2: #ffffff;
+    --border: #e1e3e5;
+    --text: #202223;
+    --text2: #6d7175;
+    --text3: #a2a8ad;
+    --accent: #008060;
+    --accent2: #5c6ac4;
+    --danger: #d72c0d;
+    --warn: #ffc453;
+    --warn-text: #7d5700;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --shadow: 0 1px 0 rgba(0,0,0,.05);
+    --shadow-md: 0 2px 8px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+    --font: 'DM Sans', system-ui, sans-serif;
+    --mono: 'DM Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--surface); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+
+  /* Layout */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 220px; background: var(--green-dark); flex-shrink: 0; display: flex; flex-direction: column; position: fixed; height: 100vh; overflow-y: auto; z-index: 100; transition: transform .25s; }
+  .main { margin-left: 220px; flex: 1; min-width: 0; }
+  .topbar { background: var(--surface2); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
+  .content { padding: 24px; max-width: 1100px; }
+
+  /* Sidebar */
+  .sidebar-logo { padding: 20px 16px 12px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255,255,255,.1); }
+  .sidebar-logo svg { width: 28px; height: 28px; }
+  .sidebar-logo-text { font-size: 14px; font-weight: 700; color: #fff; letter-spacing: -.2px; line-height: 1.2; }
+  .sidebar-logo-sub { font-size: 10px; color: rgba(255,255,255,.5); font-weight: 400; letter-spacing: .5px; text-transform: uppercase; }
+  .sidebar-nav { flex: 1; padding: 8px 0; }
+  .nav-section { padding: 16px 16px 4px; font-size: 10px; font-weight: 600; color: rgba(255,255,255,.35); text-transform: uppercase; letter-spacing: 1px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 16px; cursor: pointer; color: rgba(255,255,255,.7); font-size: 13px; font-weight: 400; border-radius: 0; transition: all .15s; position: relative; border: none; background: none; width: 100%; text-align: left; }
+  .nav-item:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .nav-item.active { background: rgba(255,255,255,.12); color: #fff; font-weight: 500; }
+  .nav-item.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #a8e6cf; border-radius: 0 3px 3px 0; }
+  .nav-badge { margin-left: auto; background: rgba(255,255,255,.15); color: rgba(255,255,255,.7); font-size: 10px; padding: 1px 6px; border-radius: 10px; font-weight: 500; }
+  .nav-badge.green { background: #008060; color: #fff; }
+  .sidebar-store { margin: 8px; background: rgba(255,255,255,.07); border-radius: var(--radius); padding: 10px 12px; display: flex; align-items: center; gap: 8px; }
+  .store-dot { width: 8px; height: 8px; border-radius: 50%; background: #a8e6cf; flex-shrink: 0; }
+  .store-name { font-size: 12px; color: rgba(255,255,255,.7); font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .store-change { font-size: 10px; color: rgba(255,255,255,.4); cursor: pointer; }
+  .store-change:hover { color: rgba(255,255,255,.7); }
+
+  /* Topbar */
+  .topbar-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .topbar-right { display: flex; align-items: center; gap: 8px; }
+  .topbar-badge { background: var(--green-light); color: var(--green-dark); font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 12px; }
+
+  /* Pages */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Auth/Install page */
+  .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #004c3f 0%, #008060 50%, #00a87e 100%); }
+  .auth-card { background: #fff; border-radius: 16px; padding: 48px 40px; width: 100%; max-width: 480px; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+  .auth-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
+  .auth-logo-icon { width: 44px; height: 44px; background: var(--green); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+  .auth-logo-text { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: -.3px; }
+  .auth-logo-sub { font-size: 12px; color: var(--text2); }
+  .auth-title { font-size: 24px; font-weight: 700; color: var(--text); margin-bottom: 8px; letter-spacing: -.3px; }
+  .auth-sub { font-size: 14px; color: var(--text2); margin-bottom: 32px; line-height: 1.6; }
+  .auth-input-wrap { position: relative; margin-bottom: 16px; }
+  .auth-input-prefix { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--text2); font-weight: 500; }
+  .auth-input { width: 100%; padding: 10px 14px 10px 110px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 14px; font-family: var(--mono); outline: none; transition: border-color .15s; }
+  .auth-input:focus { border-color: var(--green); }
+  .auth-input-simple { width: 100%; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 14px; outline: none; transition: border-color .15s; margin-bottom: 16px; font-family: var(--font); }
+  .auth-input-simple:focus { border-color: var(--green); }
+  .btn-primary { background: var(--green); color: #fff; border: none; padding: 11px 20px; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; width: 100%; transition: background .15s, transform .1s; font-family: var(--font); }
+  .btn-primary:hover { background: #006e52; }
+  .btn-primary:active { transform: scale(.99); }
+  .btn-secondary { background: #fff; color: var(--text); border: 1.5px solid var(--border); padding: 9px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .15s; font-family: var(--font); display: inline-flex; align-items: center; gap: 6px; }
+  .btn-secondary:hover { border-color: var(--text3); background: var(--surface); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 6px; }
+  .btn-danger { background: #fdf0ed; color: var(--danger); border: 1.5px solid #fcc; padding: 9px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 500; cursor: pointer; font-family: var(--font); }
+  .auth-features { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .auth-feature { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); }
+  .auth-feature-dot { width: 16px; height: 16px; background: var(--green-light); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+  /* OAuth progress */
+  .oauth-steps { margin: 24px 0; }
+  .oauth-step { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .oauth-step:last-child { border-bottom: none; }
+  .oauth-step-icon { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+  .oauth-step-icon.done { background: var(--green-light); color: var(--green); }
+  .oauth-step-icon.active { background: #e8edff; color: var(--accent2); }
+  .oauth-step-icon.pending { background: var(--surface); color: var(--text3); }
+  .oauth-step-text { font-size: 13px; color: var(--text2); }
+  .oauth-step-text.done { color: var(--green); font-weight: 500; }
+  .oauth-step-text.active { color: var(--text); font-weight: 500; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(92,106,196,.3); border-top-color: var(--accent2); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Cards */
+  .card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .card-sm { padding: 16px; }
+  .card-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .card-sub { font-size: 12px; color: var(--text2); }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+
+  /* Metric cards */
+  .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .metric-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .metric-label { font-size: 12px; color: var(--text2); font-weight: 500; margin-bottom: 8px; text-transform: uppercase; letter-spacing: .5px; }
+  .metric-value { font-size: 28px; font-weight: 700; color: var(--text); letter-spacing: -1px; line-height: 1; }
+  .metric-change { font-size: 12px; margin-top: 6px; display: flex; align-items: center; gap: 4px; }
+  .metric-change.up { color: var(--green); }
+  .metric-change.down { color: var(--danger); }
+  .metric-change.neutral { color: var(--text2); }
+  .metric-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+  .metric-icon.green { background: var(--green-light); }
+  .metric-icon.purple { background: #eef0fd; }
+  .metric-icon.amber { background: #fff3cd; }
+  .metric-icon.blue { background: #e3f2fd; }
+
+  /* Grid layouts */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .grid-cols-7-5 { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; }
+
+  /* Tables */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th { text-align: left; padding: 8px 12px; font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid var(--border); }
+  .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--surface); }
+  .data-table .mono { font-family: var(--mono); font-size: 12px; color: var(--text2); }
+
+  /* Badges */
+  .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .badge-green { background: var(--green-light); color: var(--green-dark); }
+  .badge-yellow { background: #fff3cd; color: var(--warn-text); }
+  .badge-red { background: #fdf0ed; color: var(--danger); }
+  .badge-blue { background: #e3f2fd; color: #0d47a1; }
+  .badge-purple { background: #eef0fd; color: #3b44a7; }
+  .badge-gray { background: var(--surface); color: var(--text2); border: 1px solid var(--border); }
+
+  /* Forms */
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+  .form-hint { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .form-input { width: 100%; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 13px; outline: none; transition: border-color .15s; font-family: var(--font); color: var(--text); background: var(--surface2); }
+  .form-input:focus { border-color: var(--green); }
+  .form-select { width: 100%; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 13px; outline: none; cursor: pointer; background: var(--surface2); font-family: var(--font); color: var(--text); }
+  .form-textarea { width: 100%; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 13px; outline: none; resize: vertical; min-height: 80px; transition: border-color .15s; font-family: var(--font); color: var(--text); background: var(--surface2); }
+  .form-textarea:focus { border-color: var(--green); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .tab { padding: 10px 16px; font-size: 13px; font-weight: 500; color: var(--text2); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all .15s; background: none; border-top: none; border-left: none; border-right: none; font-family: var(--font); }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+  /* Section */
+  .section-title { font-size: 18px; font-weight: 700; color: var(--text); letter-spacing: -.3px; margin-bottom: 4px; }
+  .section-sub { font-size: 13px; color: var(--text2); margin-bottom: 20px; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+  /* Quiz builder */
+  .quiz-step { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 12px; }
+  .quiz-step-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .step-num { width: 24px; height: 24px; background: var(--green); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+  .quiz-answers { display: flex; flex-direction: column; gap: 8px; }
+  .quiz-answer { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; }
+  .quiz-answer-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+  .quiz-answer-text { flex: 1; font-size: 13px; color: var(--text); }
+  .quiz-answer-product { font-size: 11px; color: var(--green); font-weight: 500; }
+  .quiz-add-answer { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); cursor: pointer; padding: 6px 0; transition: color .15s; background: none; border: none; font-family: var(--font); }
+  .quiz-add-answer:hover { color: var(--green); }
+  .quiz-add-step { background: none; border: 1.5px dashed var(--border); border-radius: var(--radius-lg); padding: 14px; width: 100%; cursor: pointer; font-size: 13px; color: var(--text2); font-family: var(--font); transition: all .15s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .quiz-add-step:hover { border-color: var(--green); color: var(--green); background: var(--green-light); }
+
+  /* Message flow */
+  .msg-flow { display: flex; flex-direction: column; gap: 0; }
+  .msg-flow-step { display: flex; gap: 0; }
+  .msg-flow-left { display: flex; flex-direction: column; align-items: center; width: 32px; flex-shrink: 0; }
+  .msg-flow-dot { width: 12px; height: 12px; border-radius: 50%; border: 2.5px solid var(--green); background: #fff; flex-shrink: 0; }
+  .msg-flow-line { flex: 1; width: 2px; background: var(--border); margin: 2px 0; min-height: 24px; }
+  .msg-flow-content { padding: 0 0 20px 12px; flex: 1; }
+  .msg-bubble { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; font-size: 13px; color: var(--text); line-height: 1.5; display: inline-block; max-width: 100%; }
+  .msg-bubble .highlight { color: var(--green); font-weight: 500; }
+  .msg-meta { font-size: 11px; color: var(--text3); margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+  .msg-trigger { font-size: 11px; font-weight: 600; color: var(--accent2); background: #eef0fd; border-radius: 6px; padding: 2px 8px; margin-bottom: 6px; display: inline-block; }
+
+  /* Upsell */
+  .upsell-card { background: linear-gradient(135deg, #004c3f 0%, #008060 100%); border-radius: var(--radius-lg); padding: 20px; color: #fff; position: relative; overflow: hidden; }
+  .upsell-card::before { content: ''; position: absolute; right: -20px; top: -20px; width: 120px; height: 120px; background: rgba(255,255,255,.06); border-radius: 50%; }
+  .upsell-card-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .upsell-card-sub { font-size: 12px; opacity: .7; margin-bottom: 16px; }
+  .upsell-product { background: rgba(255,255,255,.12); border-radius: var(--radius); padding: 12px; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .upsell-product-img { width: 44px; height: 44px; background: rgba(255,255,255,.15); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .upsell-product-name { font-size: 13px; font-weight: 600; }
+  .upsell-product-price { font-size: 12px; opacity: .7; }
+  .upsell-discount { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.2); border-radius: 6px; padding: 3px 10px; font-size: 12px; font-weight: 600; display: inline-block; margin-bottom: 16px; }
+  .upsell-timer { font-size: 12px; opacity: .6; display: flex; align-items: center; gap: 6px; }
+  .timer-value { font-family: var(--mono); font-size: 13px; font-weight: 600; opacity: 1; }
+
+  /* UGC */
+  .ugc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .ugc-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; cursor: pointer; transition: transform .15s; }
+  .ugc-item:hover { transform: translateY(-2px); }
+  .ugc-thumb { width: 100%; aspect-ratio: 1; background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 36px; border-bottom: 1px solid var(--border); }
+  .ugc-info { padding: 10px; }
+  .ugc-customer { font-size: 12px; font-weight: 600; color: var(--text); }
+  .ugc-date { font-size: 11px; color: var(--text3); }
+
+  /* Activity feed */
+  .activity { display: flex; flex-direction: column; gap: 0; }
+  .activity-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
+  .activity-item:last-child { border-bottom: none; }
+  .activity-icon { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; margin-top: 1px; }
+  .activity-icon.green { background: var(--green-light); }
+  .activity-icon.purple { background: #eef0fd; }
+  .activity-icon.blue { background: #e3f2fd; }
+  .activity-icon.amber { background: #fff3cd; }
+  .activity-text { flex: 1; }
+  .activity-main { font-size: 13px; color: var(--text); line-height: 1.4; }
+  .activity-main strong { font-weight: 600; }
+  .activity-time { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* Chart bars */
+  .chart-bars { display: flex; align-items: flex-end; gap: 6px; height: 100px; }
+  .chart-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .chart-bar { width: 100%; border-radius: 4px 4px 0 0; background: var(--green-light); transition: height .3s; min-height: 4px; cursor: pointer; }
+  .chart-bar:hover { background: var(--green); }
+  .chart-bar-label { font-size: 10px; color: var(--text3); white-space: nowrap; }
+
+  /* Automation rules */
+  .rule-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: border-color .15s; }
+  .rule-card:hover { border-color: var(--green); }
+  .rule-card.active-rule { border-color: var(--green); background: var(--green-light); }
+  .rule-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .rule-info { flex: 1; }
+  .rule-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .rule-desc { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .toggle { position: relative; display: inline-block; width: 36px; height: 20px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; inset: 0; background: var(--border); border-radius: 20px; cursor: pointer; transition: background .2s; }
+  .toggle-slider:before { content: ''; position: absolute; height: 14px; width: 14px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .toggle input:checked + .toggle-slider { background: var(--green); }
+  .toggle input:checked + .toggle-slider:before { transform: translateX(16px); }
+
+  /* Customer table */
+  .customer-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--green-light); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--green-dark); flex-shrink: 0; }
+  .customer-name-wrap { display: flex; align-items: center; gap: 8px; }
+
+  /* Progress bars */
+  .progress-bar-wrap { background: var(--surface); border-radius: 4px; height: 6px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; border-radius: 4px; background: var(--green); transition: width .5s; }
+  .progress-bar-fill.purple { background: var(--accent2); }
+  .progress-bar-fill.amber { background: #f59e0b; }
+
+  /* Settings */
+  .settings-section { margin-bottom: 28px; }
+  .settings-section-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--text); color: #fff; padding: 12px 20px; border-radius: var(--radius); font-size: 13px; font-weight: 500; z-index: 9999; transform: translateY(100px); opacity: 0; transition: all .3s; display: flex; align-items: center; gap: 8px; max-width: 360px; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { background: var(--green-dark); }
+  .toast.error { background: var(--danger); }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1000; display: none; align-items: center; justify-content: center; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: var(--surface2); border-radius: var(--radius-lg); padding: 24px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
+  .modal-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .modal-sub { font-size: 13px; color: var(--text2); margin-bottom: 20px; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+  /* Product card */
+  .product-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all .15s; }
+  .product-card:hover, .product-card.selected { border-color: var(--green); background: var(--green-light); }
+  .product-img { width: 44px; height: 44px; border-radius: 6px; background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .product-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .product-price { font-size: 12px; color: var(--text2); }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 40px 20px; }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: .4; }
+  .empty-title { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .empty-sub { font-size: 13px; color: var(--text2); }
+
+  /* Steps */
+  .steps-row { display: flex; align-items: center; gap: 0; margin-bottom: 24px; }
+  .step-item { display: flex; align-items: center; gap: 8px; }
+  .step-circle { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text2); background: var(--surface2); flex-shrink: 0; }
+  .step-circle.done { background: var(--green); border-color: var(--green); color: #fff; }
+  .step-circle.active-step { border-color: var(--green); color: var(--green); }
+  .step-label { font-size: 12px; color: var(--text2); font-weight: 500; }
+  .step-label.active-step { color: var(--text); font-weight: 600; }
+  .step-connector { flex: 1; height: 1px; background: var(--border); margin: 0 8px; min-width: 20px; }
+
+  /* Phone preview */
+  .phone-frame { width: 260px; flex-shrink: 0; }
+  .phone-screen { background: #1a1a2e; border-radius: 24px; padding: 20px 16px; min-height: 400px; position: relative; }
+  .phone-notch { width: 80px; height: 20px; background: #000; border-radius: 10px; margin: 0 auto 16px; }
+  .phone-status { display: flex; justify-content: space-between; font-size: 10px; color: rgba(255,255,255,.4); margin-bottom: 16px; }
+  .phone-sms-header { display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 12px; }
+  .phone-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; font-weight: 700; }
+  .phone-contact { font-size: 13px; color: #fff; font-weight: 600; }
+  .phone-subtitle { font-size: 10px; color: rgba(255,255,255,.4); }
+  .phone-msg { background: #2d2d44; border-radius: 14px 14px 14px 4px; padding: 10px 14px; font-size: 12px; color: rgba(255,255,255,.85); line-height: 1.5; margin-bottom: 8px; max-width: 90%; }
+  .phone-msg.green { background: var(--green); border-radius: 14px 14px 4px 14px; margin-left: auto; }
+  .phone-msg-time { font-size: 10px; color: rgba(255,255,255,.3); margin-bottom: 12px; }
+  .phone-action { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 20px; padding: 8px 16px; text-align: center; font-size: 12px; color: rgba(255,255,255,.7); cursor: pointer; margin-top: 4px; transition: all .15s; }
+  .phone-action:hover { background: rgba(255,255,255,.15); color: #fff; }
+
+  /* Upload zone */
+  .upload-zone { border: 2px dashed var(--border); border-radius: var(--radius-lg); padding: 40px 20px; text-align: center; cursor: pointer; transition: all .2s; }
+  .upload-zone:hover { border-color: var(--green); background: var(--green-light); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Animations */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn .3s ease; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+  .pulse { animation: pulse 1.5s ease infinite; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .sidebar { transform: translateX(-100%); }
+    .main { margin-left: 0; }
+    .metrics-grid { grid-template-columns: 1fr 1fr; }
+    .grid-cols-7-5 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- AUTH PAGE -->
+<div id="auth-page" style="display:flex;min-height:100vh;align-items:center;justify-content:center;background:linear-gradient(135deg,#004c3f 0%,#008060 60%,#00a87e 100%);">
+  <div style="width:100%;max-width:480px;padding:24px;">
+    <!-- Step indicator -->
+    <div class="steps-row" id="auth-steps" style="margin-bottom:32px;background:rgba(255,255,255,.06);padding:16px 20px;border-radius:12px;">
+      <div class="step-item">
+        <div class="step-circle active-step" id="step1-circle">1</div>
+        <span class="step-label active-step" id="step1-label">Install</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step-item">
+        <div class="step-circle" id="step2-circle">2</div>
+        <span class="step-label" id="step2-label">Authorize</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step-item">
+        <div class="step-circle" id="step3-circle">3</div>
+        <span class="step-label" id="step3-label">Configure</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step-item">
+        <div class="step-circle" id="step4-circle">4</div>
+        <span class="step-label" id="step4-label">Launch</span>
+      </div>
+    </div>
+
+    <!-- Step 1: Enter domain + credentials -->
+    <div class="auth-card fade-in" id="auth-step-1">
+      <div class="auth-logo">
+        <div class="auth-logo-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <div class="auth-logo-text">RCS Revenue Engine</div>
+          <div class="auth-logo-sub" style="color:var(--text2);">Shopify App · v2.1</div>
+        </div>
+      </div>
+      <div class="auth-title">Connect Your Store</div>
+      <div class="auth-sub">Enter your Shopify store domain and your app credentials to begin the OAuth install flow.</div>
+
+      <!-- Mode toggle -->
+      <div style="display:flex;gap:0;background:var(--surface);border-radius:8px;padding:3px;margin-bottom:20px;">
+        <button id="mode-real" onclick="setMode('real')" style="flex:1;padding:7px 0;border-radius:6px;border:none;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;background:var(--green);color:#fff;font-family:var(--font);">Real OAuth</button>
+        <button id="mode-demo" onclick="setMode('demo')" style="flex:1;padding:7px 0;border-radius:6px;border:none;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;background:transparent;color:var(--text2);font-family:var(--font);">Demo Mode</button>
+      </div>
+
+      <!-- Real OAuth fields -->
+      <div id="real-oauth-fields">
+        <div style="background:#fffbea;border:1px solid #f0d070;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:12px;color:#7d5700;line-height:1.5;">
+          <strong>Setup required:</strong> Create a Shopify Partner app at <a href="https://partners.shopify.com" target="_blank" style="color:var(--green);font-weight:600;">partners.shopify.com</a>, add <code style="background:rgba(0,0,0,.06);padding:1px 4px;border-radius:3px;">YOUR_REDIRECT_URI</code> as an allowed redirect URL, then paste your credentials below.
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="form-label">Shopify API Key (Client ID)</label>
+          <input class="auth-input-simple" id="client-id" type="text" placeholder="e.g. a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4" autocomplete="off" style="margin-bottom:0;font-family:var(--mono);font-size:12px;">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="form-label">Redirect URI <span style="color:var(--text3);font-weight:400;">(must match your Partner dashboard)</span></label>
+          <input class="auth-input-simple" id="redirect-uri" type="text" placeholder="https://yourdomain.com/oauth/callback" style="margin-bottom:0;font-size:12px;" value="">
+          <div class="form-hint" id="redirect-hint" style="margin-top:4px;"></div>
+        </div>
+        <div class="auth-input-wrap" style="margin-bottom:12px;">
+          <span class="auth-input-prefix">https://</span>
+          <input class="auth-input" id="shop-domain" type="text" placeholder="your-store.myshopify.com" autocomplete="off">
+        </div>
+        <!-- Scopes -->
+        <div style="background:var(--surface);border-radius:8px;padding:12px;margin-bottom:16px;">
+          <div style="font-size:12px;font-weight:600;color:var(--text);margin-bottom:8px;">Requested Scopes</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+            <div style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px;"><span style="color:var(--green);font-size:10px;">●</span> read_customers</div>
+            <div style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px;"><span style="color:var(--green);font-size:10px;">●</span> read_orders</div>
+            <div style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px;"><span style="color:var(--green);font-size:10px;">●</span> write_customers</div>
+            <div style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px;"><span style="color:var(--green);font-size:10px;">●</span> read_products</div>
+            <div style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px;"><span style="color:var(--green);font-size:10px;">●</span> write_script_tags</div>
+            <div style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:5px;"><span style="color:var(--green);font-size:10px;">●</span> read_checkouts</div>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="startRealOAuth()">Authorize with Shopify →</button>
+        <div style="text-align:center;margin-top:12px;font-size:12px;color:var(--text3);">You'll be redirected to Shopify to approve permissions</div>
+      </div>
+
+      <!-- Demo mode fields -->
+      <div id="demo-oauth-fields" style="display:none;">
+        <div style="background:var(--green-light);border:1px solid #a8d8c8;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:12px;color:var(--green-dark);line-height:1.5;">
+          <strong>Demo mode:</strong> Simulates the full OAuth flow without real Shopify credentials. Perfect for exploring the app.
+        </div>
+        <div class="auth-input-wrap" style="margin-bottom:16px;">
+          <span class="auth-input-prefix">https://</span>
+          <input class="auth-input" id="shop-domain-demo" type="text" placeholder="your-store.myshopify.com" value="demo-store.myshopify.com">
+        </div>
+        <button class="btn-primary" onclick="startDemoOAuth()">Start Demo Install →</button>
+      </div>
+
+      <div class="auth-features" style="margin-top:20px;">
+        <div class="auth-feature"><div class="auth-feature-dot"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 4l2 2 4-4" stroke="#008060" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></div>SMS/RCS Funnels</div>
+        <div class="auth-feature"><div class="auth-feature-dot"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 4l2 2 4-4" stroke="#008060" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></div>Post-Purchase Upsells</div>
+        <div class="auth-feature"><div class="auth-feature-dot"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 4l2 2 4-4" stroke="#008060" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></div>Quiz Funnels</div>
+        <div class="auth-feature"><div class="auth-feature-dot"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 4l2 2 4-4" stroke="#008060" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></div>UGC Collection</div>
+        <div class="auth-feature"><div class="auth-feature-dot"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 4l2 2 4-4" stroke="#008060" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></div>n8n Automation</div>
+        <div class="auth-feature"><div class="auth-feature-dot"><svg width="8" height="8" viewBox="0 0 8 8"><path d="M1 4l2 2 4-4" stroke="#008060" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></div>Revenue Analytics</div>
+      </div>
+    </div>
+
+    <!-- OAuth callback handler (shown when ?code= is in URL) -->
+    <div class="auth-card fade-in" id="auth-callback-card" style="display:none;">
+      <div class="auth-title">Completing Authorization...</div>
+      <div class="auth-sub" id="callback-status">Exchanging authorization code with Shopify...</div>
+      <div class="oauth-steps" id="callback-steps">
+        <div class="oauth-step"><div class="oauth-step-icon done">✓</div><div class="oauth-step-text done">Returned from Shopify OAuth</div></div>
+        <div class="oauth-step"><div class="oauth-step-icon active" id="cb2"><div class="spinner"></div></div><div class="oauth-step-text active" id="cb2-text">Validating state nonce...</div></div>
+        <div class="oauth-step"><div class="oauth-step-icon pending" id="cb3">3</div><div class="oauth-step-text" id="cb3-text">Exchanging code for access token</div></div>
+        <div class="oauth-step"><div class="oauth-step-icon pending" id="cb4">4</div><div class="oauth-step-text" id="cb4-text">Saving shop credentials</div></div>
+      </div>
+      <div id="callback-error" style="display:none;background:#fdf0ed;border:1px solid #fcc;border-radius:8px;padding:12px 14px;margin-top:16px;font-size:13px;color:var(--danger);"></div>
+      <div id="callback-backend-note" style="display:none;background:#f0f4ff;border:1px solid #c5d0f5;border-radius:8px;padding:12px 14px;margin-top:16px;font-size:12px;color:#3b44a7;line-height:1.6;"></div>
+    </div>
+
+    <!-- Step 2: OAuth progress -->
+    <div class="auth-card fade-in" id="auth-step-2" style="display:none;">
+      <div class="auth-title">Authorizing with Shopify</div>
+      <div class="auth-sub">Redirecting to Shopify OAuth. Please approve the permissions to continue.</div>
+      <div class="oauth-steps">
+        <div class="oauth-step">
+          <div class="oauth-step-icon done" id="os1">✓</div>
+          <div class="oauth-step-text done">Store domain validated</div>
+        </div>
+        <div class="oauth-step">
+          <div class="oauth-step-icon active" id="os2"><div class="spinner"></div></div>
+          <div class="oauth-step-text active" id="os2-text">Requesting Shopify permissions...</div>
+        </div>
+        <div class="oauth-step">
+          <div class="oauth-step-icon pending" id="os3">3</div>
+          <div class="oauth-step-text" id="os3-text">Storing access token</div>
+        </div>
+        <div class="oauth-step">
+          <div class="oauth-step-icon pending" id="os4">4</div>
+          <div class="oauth-step-text" id="os4-text">Syncing store data</div>
+        </div>
+        <div class="oauth-step">
+          <div class="oauth-step-icon pending" id="os5">5</div>
+          <div class="oauth-step-text" id="os5-text">Installing webhooks</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Configure -->
+    <div class="auth-card fade-in" id="auth-step-3" style="display:none;">
+      <div class="auth-title">Quick Setup</div>
+      <div class="auth-sub">Configure your initial settings to get started fast.</div>
+      <div class="form-group">
+        <label class="form-label">Business phone number (for sending SMS)</label>
+        <input class="auth-input-simple" type="tel" placeholder="+1 (555) 000-0000" value="+1 (646) 555-0142">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Default upsell discount</label>
+        <select class="form-select" style="margin-bottom:0;">
+          <option>10% off — Recommended</option>
+          <option>15% off</option>
+          <option>20% off</option>
+          <option>Free shipping</option>
+        </select>
+        <div class="form-hint">Applied automatically to post-purchase upsell messages</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Upsell expiration window</label>
+        <select class="form-select" style="margin-bottom:0;">
+          <option>2 hours after purchase</option>
+          <option selected>4 hours after purchase</option>
+          <option>24 hours after purchase</option>
+        </select>
+      </div>
+      <button class="btn-primary" onclick="finishSetup()" style="margin-top:8px;">Finish Setup & Launch Dashboard →</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="app" id="main-app" style="display:none;">
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <svg viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="6" fill="rgba(255,255,255,.1)"/><path d="M7 14l5 5 9-10" stroke="#a8e6cf" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div>
+        <div class="sidebar-logo-text">Revenue Engine</div>
+        <div class="sidebar-logo-sub">RCS Platform</div>
+      </div>
+    </div>
+    <div class="sidebar-nav">
+      <div class="nav-section">Overview</div>
+      <button class="nav-item active" onclick="showPage('dashboard')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h5v5H2zm0 7h5v5H2zM9 2h5v5H9zm0 7h5v5H9z" opacity=".8"/></svg>
+        Dashboard
+      </button>
+
+      <div class="nav-section">Revenue Tools</div>
+      <button class="nav-item" onclick="showPage('quiz')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 5v.5M6 7a2 2 0 014 0c0 1-2 1.5-2 2.5M8 12v.5"/></svg>
+        Quiz Funnels
+        <span class="nav-badge">3</span>
+      </button>
+      <button class="nav-item" onclick="showPage('upsells')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12l4-4 3 3 5-6"/></svg>
+        Post-Purchase Upsells
+        <span class="nav-badge green">Live</span>
+      </button>
+      <button class="nav-item" onclick="showPage('sms')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12v8a1 1 0 01-1 1H3a1 1 0 01-1-1V4zM2 4l6 5 6-5"/></svg>
+        SMS Flows
+      </button>
+      <button class="nav-item" onclick="showPage('ugc')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="6" cy="8" r="1.5"/><path d="M13 13l-3-3-2 2-2-2-4 4"/></svg>
+        UGC Collection
+        <span class="nav-badge">14</span>
+      </button>
+
+      <div class="nav-section">Store</div>
+      <button class="nav-item" onclick="showPage('customers')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="5" r="3"/><path d="M2 14c0-3 2.7-5 6-5s6 2 6 5"/></svg>
+        Customers
+      </button>
+      <button class="nav-item" onclick="showPage('automations')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h3l2-5 2 10 2-5h3"/></svg>
+        Automations
+      </button>
+
+      <div class="nav-section">System</div>
+      <button class="nav-item" onclick="showPage('settings')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="2.5"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.5 3.5l1.5 1.5M11 11l1.5 1.5M3.5 12.5L5 11M11 5l1.5-1.5"/></svg>
+        Settings
+      </button>
+    </div>
+    <div class="sidebar-store">
+      <div class="store-dot"></div>
+      <div class="store-name" id="sidebar-store-name">demo-store.myshopify.com</div>
+      <div class="store-change" onclick="disconnectStore()">✕</div>
+    </div>
+  </nav>
+
+  <!-- Main content -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">Dashboard</div>
+      <div class="topbar-right">
+        <div class="topbar-badge" id="topbar-store">demo-store</div>
+        <button class="btn-secondary btn-sm" onclick="simulateWebhook()">⚡ Simulate Order</button>
+        <button class="btn-secondary btn-sm" style="background:var(--green);color:#fff;border-color:var(--green);" onclick="showPage('quiz')">+ New Funnel</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- DASHBOARD PAGE -->
+      <div class="page active fade-in" id="page-dashboard">
+        <div class="section-title">Overview</div>
+        <div class="section-sub">Your store performance at a glance · Last 30 days</div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-icon green"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M9 2v14M5 10l4 4 4-4M3 6h12" stroke="#008060" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+            <div class="metric-label">Revenue Generated</div>
+            <div class="metric-value" id="m-revenue">$0</div>
+            <div class="metric-change up" id="m-revenue-change">↑ 0% this month</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-icon purple"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3 14l4-4 3 3 5-6" stroke="#5c6ac4" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="metric-label">Upsell Revenue</div>
+            <div class="metric-value" id="m-upsell">$0</div>
+            <div class="metric-change up" id="m-upsell-change">↑ 0%</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-icon amber"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6" stroke="#f59e0b" stroke-width="1.5"/><path d="M9 6v3l2 2" stroke="#f59e0b" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+            <div class="metric-label">Quiz Conversion</div>
+            <div class="metric-value" id="m-quiz">0%</div>
+            <div class="metric-change up" id="m-quiz-change">↑ 0%</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-icon blue"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><rect x="3" y="4" width="12" height="10" rx="1" stroke="#1976d2" stroke-width="1.5"/><circle cx="7" cy="9" r="1.5" stroke="#1976d2" stroke-width="1.5"/><path d="M15 14l-3-3-2 2" stroke="#1976d2" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+            <div class="metric-label">UGC Collected</div>
+            <div class="metric-value" id="m-ugc">0</div>
+            <div class="metric-change neutral" id="m-ugc-change">pieces of content</div>
+          </div>
+        </div>
+
+        <div class="grid-cols-7-5" style="margin-bottom:16px;">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Revenue Over Time</div>
+                <div class="card-sub">Daily SMS/RCS attributed revenue</div>
+              </div>
+              <select class="form-select" style="width:auto;font-size:12px;padding:4px 8px;">
+                <option>Last 30 days</option>
+                <option>Last 7 days</option>
+                <option>Last 90 days</option>
+              </select>
+            </div>
+            <div id="revenue-chart" class="chart-bars" style="height:120px;align-items:flex-end;"></div>
+            <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--text3);" id="chart-labels"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Funnel Performance</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:var(--text);">Skin Type Quiz</span><span style="color:var(--text2);">68%</span></div>
+                <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:68%"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:var(--text);">Hair Care Finder</span><span style="color:var(--text2);">54%</span></div>
+                <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:54%"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:var(--text);">Post-purchase Upsell</span><span style="color:var(--text2);color:var(--accent2)">41%</span></div>
+                <div class="progress-bar-wrap"><div class="progress-bar-fill purple" style="width:41%"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:var(--text);">UGC Request</span><span style="color:var(--text2);">23%</span></div>
+                <div class="progress-bar-wrap"><div class="progress-bar-fill amber" style="width:23%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Recent Activity</div>
+              <span class="badge badge-green" id="live-indicator">● Live</span>
+            </div>
+            <div class="activity" id="activity-feed">
+              <div class="activity-item">
+                <div class="activity-icon green">💬</div>
+                <div class="activity-text">
+                  <div class="activity-main"><strong>Sarah M.</strong> completed Skin Type Quiz → Recommended Hydra Boost</div>
+                  <div class="activity-time">2 min ago</div>
+                </div>
+              </div>
+              <div class="activity-item">
+                <div class="activity-icon purple">↑</div>
+                <div class="activity-text">
+                  <div class="activity-main"><strong>James K.</strong> accepted upsell offer · +$47.00</div>
+                  <div class="activity-time">8 min ago</div>
+                </div>
+              </div>
+              <div class="activity-item">
+                <div class="activity-icon blue">📸</div>
+                <div class="activity-text">
+                  <div class="activity-main"><strong>Emma T.</strong> submitted UGC photo review</div>
+                  <div class="activity-time">15 min ago</div>
+                </div>
+              </div>
+              <div class="activity-item">
+                <div class="activity-icon amber">🛒</div>
+                <div class="activity-text">
+                  <div class="activity-main">New order #1042 — upsell message triggered automatically</div>
+                  <div class="activity-time">31 min ago</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Message Stats</div>
+              <button class="btn-secondary btn-sm" onclick="showPage('sms')">View Flows →</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface);border-radius:var(--radius);">
+                <div style="font-size:13px;color:var(--text);">Messages Sent</div>
+                <div style="font-size:16px;font-weight:700;color:var(--text);" id="stat-sent">0</div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface);border-radius:var(--radius);">
+                <div style="font-size:13px;color:var(--text);">Open Rate</div>
+                <div style="font-size:16px;font-weight:700;color:var(--green);" id="stat-open">0%</div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface);border-radius:var(--radius);">
+                <div style="font-size:13px;color:var(--text);">Click Rate</div>
+                <div style="font-size:16px;font-weight:700;color:var(--accent2);" id="stat-click">0%</div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface);border-radius:var(--radius);">
+                <div style="font-size:13px;color:var(--text);">Active Funnels</div>
+                <div style="font-size:16px;font-weight:700;color:var(--text);">3</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUIZ FUNNEL BUILDER PAGE -->
+      <div class="page fade-in" id="page-quiz">
+        <div class="section-title">Quiz Funnel Builder</div>
+        <div class="section-sub">Create product recommendation quizzes delivered via SMS/RCS</div>
+
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab(this,'quiz-build')">Build</button>
+          <button class="tab" onclick="switchTab(this,'quiz-preview')">Preview</button>
+          <button class="tab" onclick="switchTab(this,'quiz-results')">Results</button>
+        </div>
+
+        <div id="tab-quiz-build">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+            <div>
+              <input class="form-input" id="quiz-name" value="Skin Type Quiz" style="font-size:16px;font-weight:700;border:none;padding:0;background:transparent;outline:none;width:280px;" placeholder="Quiz name...">
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn-secondary btn-sm" onclick="previewQuiz()">Preview SMS →</button>
+              <button class="btn-primary btn-sm" onclick="saveQuiz()">Save & Activate</button>
+            </div>
+          </div>
+
+          <div id="quiz-steps-container">
+            <!-- Question 1 -->
+            <div class="quiz-step" data-step="1">
+              <div class="quiz-step-header">
+                <div class="step-num">1</div>
+                <input class="form-input" value="What's your skin type?" style="flex:1;font-weight:600;" placeholder="Question...">
+                <button class="btn-secondary btn-sm" onclick="removeStep(this)" style="color:var(--danger);">✕</button>
+              </div>
+              <div class="quiz-answers">
+                <div class="quiz-answer">
+                  <div class="quiz-answer-dot" style="background:var(--green);"></div>
+                  <input class="quiz-answer-text" value="Oily skin" style="border:none;background:transparent;outline:none;font-size:13px;flex:1;font-family:var(--font);">
+                  <span class="quiz-answer-product">→ Mattify Cleanser</span>
+                </div>
+                <div class="quiz-answer">
+                  <div class="quiz-answer-dot"></div>
+                  <input class="quiz-answer-text" value="Dry skin" style="border:none;background:transparent;outline:none;font-size:13px;flex:1;font-family:var(--font);">
+                  <span class="quiz-answer-product">→ Hydra Boost Cream</span>
+                </div>
+                <div class="quiz-answer">
+                  <div class="quiz-answer-dot"></div>
+                  <input class="quiz-answer-text" value="Combination" style="border:none;background:transparent;outline:none;font-size:13px;flex:1;font-family:var(--font);">
+                  <span class="quiz-answer-product">→ Balance Serum</span>
+                </div>
+                <div class="quiz-answer">
+                  <div class="quiz-answer-dot"></div>
+                  <input class="quiz-answer-text" value="Sensitive" style="border:none;background:transparent;outline:none;font-size:13px;flex:1;font-family:var(--font);">
+                  <span class="quiz-answer-product">→ Calm Complex</span>
+                </div>
+              </div>
+              <button class="quiz-add-answer" onclick="addAnswer(this)">+ Add answer choice</button>
+            </div>
+
+            <!-- Question 2 -->
+            <div class="quiz-step" data-step="2">
+              <div class="quiz-step-header">
+                <div class="step-num">2</div>
+                <input class="form-input" value="What's your main skin concern?" style="flex:1;font-weight:600;" placeholder="Question...">
+                <button class="btn-secondary btn-sm" onclick="removeStep(this)" style="color:var(--danger);">✕</button>
+              </div>
+              <div class="quiz-answers">
+                <div class="quiz-answer">
+                  <div class="quiz-answer-dot" style="background:var(--green);"></div>
+                  <input class="quiz-answer-text" value="Acne & breakouts" style="border:none;background:transparent;outline:none;font-size:13px;flex:1;font-family:var(--font);">
+                  <span class="quiz-answer-product">→ Salicylic Spot</span>
+                </div>
+                <div class="quiz-answer">
+                  <div class="quiz-answer-dot"></div>
+                  <input class="quiz-answer-text" value="Wrinkles & aging" style="border:none;background:transparent;outline:none;font-size:13px;flex:1;font-family:var(--font);">
+                  <span class="quiz-answer-product">→ Retinol Night</span>
+                </div>
+                <div class="quiz-answer">
+                  <div class="quiz-answer-dot"></div>
+                  <input class="quiz-answer-text" value="Dark spots" style="border:none;background:transparent;outline:none;font-size:13px;flex:1;font-family:var(--font);">
+                  <span class="quiz-answer-product">→ Vitamin C Serum</span>
+                </div>
+              </div>
+              <button class="quiz-add-answer" onclick="addAnswer(this)">+ Add answer choice</button>
+            </div>
+          </div>
+
+          <button class="quiz-add-step" onclick="addQuizStep()">+ Add Question</button>
+
+          <div class="card" style="margin-top:16px;">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Recommendation Products</div>
+                <div class="card-sub">Products pulled from your Shopify store</div>
+              </div>
+              <button class="btn-secondary btn-sm" onclick="syncProducts()">↻ Sync from Shopify</button>
+            </div>
+            <div class="grid-3" id="product-grid">
+              <div class="product-card selected"><div class="product-img">🧴</div><div><div class="product-name">Hydra Boost Cream</div><div class="product-price">$34.00 · In stock</div></div></div>
+              <div class="product-card"><div class="product-img">✨</div><div><div class="product-name">Vitamin C Serum</div><div class="product-price">$42.00 · In stock</div></div></div>
+              <div class="product-card"><div class="product-img">🌿</div><div><div class="product-name">Balance Serum</div><div class="product-price">$38.00 · In stock</div></div></div>
+              <div class="product-card"><div class="product-img">🔬</div><div><div class="product-name">Retinol Night</div><div class="product-price">$55.00 · In stock</div></div></div>
+              <div class="product-card"><div class="product-img">💊</div><div><div class="product-name">Salicylic Spot</div><div class="product-price">$24.00 · Low stock</div></div></div>
+              <div class="product-card"><div class="product-img">🌸</div><div><div class="product-name">Calm Complex</div><div class="product-price">$48.00 · In stock</div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-quiz-preview" style="display:none;">
+          <div style="display:flex;gap:24px;align-items:flex-start;">
+            <div style="flex:1;">
+              <div class="card">
+                <div class="card-title" style="margin-bottom:12px;">SMS Preview — Quiz Invitation</div>
+                <div class="msg-flow">
+                  <div class="msg-flow-step">
+                    <div class="msg-flow-left"><div class="msg-flow-dot"></div><div class="msg-flow-line"></div></div>
+                    <div class="msg-flow-content">
+                      <div class="msg-trigger">Trigger: New customer opt-in</div>
+                      <div class="msg-bubble">Hi <span class="highlight">{{first_name}}</span>! 👋 Ready to find your perfect skincare routine? Take our 2-min quiz and get a personalized recommendation + <span class="highlight">15% off</span> your first order.<br><br>Reply <strong>START</strong> to begin →</div>
+                      <div class="msg-meta">📱 SMS · Delivered immediately</div>
+                    </div>
+                  </div>
+                  <div class="msg-flow-step">
+                    <div class="msg-flow-left"><div class="msg-flow-dot"></div><div class="msg-flow-line"></div></div>
+                    <div class="msg-flow-content">
+                      <div class="msg-trigger">Step 1 of 2</div>
+                      <div class="msg-bubble">What's your skin type?<br><br>Reply:<br><strong>1</strong> - Oily<br><strong>2</strong> - Dry<br><strong>3</strong> - Combination<br><strong>4</strong> - Sensitive</div>
+                      <div class="msg-meta">📱 SMS · After reply "START"</div>
+                    </div>
+                  </div>
+                  <div class="msg-flow-step">
+                    <div class="msg-flow-left"><div class="msg-flow-dot"></div><div class="msg-flow-line"></div></div>
+                    <div class="msg-flow-content">
+                      <div class="msg-trigger">Step 2 of 2</div>
+                      <div class="msg-bubble">What's your main concern?<br><br>Reply:<br><strong>1</strong> - Acne & breakouts<br><strong>2</strong> - Wrinkles & aging<br><strong>3</strong> - Dark spots</div>
+                      <div class="msg-meta">📱 SMS · After step 1 reply</div>
+                    </div>
+                  </div>
+                  <div class="msg-flow-step">
+                    <div class="msg-flow-left"><div class="msg-flow-dot"></div></div>
+                    <div class="msg-flow-content">
+                      <div class="msg-trigger">Result: Personalized recommendation</div>
+                      <div class="msg-bubble">✨ Perfect, <span class="highlight">{{first_name}}</span>! Based on your answers, we recommend:<br><br><strong>Hydra Boost Cream</strong> — ideal for dry skin<br><br>Get 15% off today only: <span class="highlight">shop.co/hydra-boost?quiz=abc123</span><br><br>Expires in 24hrs 🕐</div>
+                      <div class="msg-meta">📱 SMS · Immediate + checkout link</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="phone-frame">
+              <div class="phone-screen">
+                <div class="phone-notch"></div>
+                <div class="phone-status"><span>9:41 AM</span><span>●●●</span></div>
+                <div class="phone-sms-header">
+                  <div class="phone-avatar">RCS</div>
+                  <div><div class="phone-contact">Revenue Engine</div><div class="phone-subtitle">Your skincare quiz</div></div>
+                </div>
+                <div class="phone-msg">Hi Sarah! 👋 Ready to find your perfect skincare routine? Take our 2-min quiz and get a personalized rec + 15% off!</div>
+                <div class="phone-msg-time">10:32 AM · Delivered</div>
+                <div class="phone-action" onclick="showToast('Quiz message sent! 📱', 'success')">Reply: START →</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-quiz-results" style="display:none;">
+          <div class="grid-2" style="margin-bottom:16px;">
+            <div class="metric-card"><div class="metric-label">Quiz Started</div><div class="metric-value">247</div><div class="metric-change up">↑ 18% this week</div></div>
+            <div class="metric-card"><div class="metric-label">Completed</div><div class="metric-value">168</div><div class="metric-change up">68% completion rate</div></div>
+          </div>
+          <div class="card">
+            <div class="card-title" style="margin-bottom:12px;">Recent Quiz Completions</div>
+            <table class="data-table">
+              <thead><tr><th>Customer</th><th>Skin Type</th><th>Concern</th><th>Recommendation</th><th>Purchased</th></tr></thead>
+              <tbody>
+                <tr><td><div class="customer-name-wrap"><div class="customer-avatar">SM</div>Sarah M.</div></td><td>Dry</td><td>Aging</td><td>Hydra Boost Cream</td><td><span class="badge badge-green">Yes · $34</span></td></tr>
+                <tr><td><div class="customer-name-wrap"><div class="customer-avatar">JK</div>James K.</div></td><td>Oily</td><td>Acne</td><td>Salicylic Spot</td><td><span class="badge badge-green">Yes · $24</span></td></tr>
+                <tr><td><div class="customer-name-wrap"><div class="customer-avatar">ET</div>Emma T.</div></td><td>Combination</td><td>Dark spots</td><td>Vitamin C Serum</td><td><span class="badge badge-yellow">Pending</span></td></tr>
+                <tr><td><div class="customer-name-wrap"><div class="customer-avatar">RL</div>Ryan L.</div></td><td>Sensitive</td><td>Redness</td><td>Calm Complex</td><td><span class="badge badge-red">No</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- POST-PURCHASE UPSELLS PAGE -->
+      <div class="page fade-in" id="page-upsells">
+        <div class="section-title">Post-Purchase Upsells</div>
+        <div class="section-sub">Triggered automatically when new orders are detected via webhook</div>
+
+        <div class="metrics-grid" style="grid-template-columns:repeat(3,1fr);">
+          <div class="metric-card"><div class="metric-label">Upsells Triggered</div><div class="metric-value" id="up-triggered">0</div><div class="metric-change neutral">total this month</div></div>
+          <div class="metric-card"><div class="metric-label">Accepted</div><div class="metric-value" id="up-accepted">0</div><div class="metric-change up" id="up-rate">0% rate</div></div>
+          <div class="metric-card"><div class="metric-label">Upsell Revenue</div><div class="metric-value" id="up-revenue">$0</div><div class="metric-change up">from accepted offers</div></div>
+        </div>
+
+        <div class="grid-cols-7-5">
+          <div>
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-header">
+                <div class="card-title">Upsell Queue</div>
+                <button class="btn-primary btn-sm" onclick="simulateWebhook()">⚡ Simulate New Order</button>
+              </div>
+              <table class="data-table" id="upsell-table">
+                <thead><tr><th>Customer</th><th>Original Order</th><th>Upsell Offer</th><th>Sent</th><th>Status</th><th></th></tr></thead>
+                <tbody id="upsell-tbody">
+                  <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text3);">Click "Simulate New Order" to trigger an upsell flow</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><div class="card-title">Upsell Message Template</div></div>
+              <div class="form-group">
+                <label class="form-label">Message body</label>
+                <textarea class="form-textarea" id="upsell-template" rows="5">Hey {{first_name}}! 🎉 Your order #{{order_number}} is confirmed!
+
+Before we ship, add {{upsell_product}} to your order for just {{discounted_price}} (save {{discount_amount}}).
+
+👉 Add it now: {{checkout_link}}
+
+⏰ Expires in {{expiry_time}} · Reply STOP to opt-out</textarea>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Discount</label>
+                  <select class="form-select" id="upsell-discount">
+                    <option>10% off</option>
+                    <option selected>15% off</option>
+                    <option>20% off</option>
+                    <option>Free shipping</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Expiry window</label>
+                  <select class="form-select" id="upsell-expiry">
+                    <option>2 hours</option>
+                    <option selected>4 hours</option>
+                    <option>12 hours</option>
+                    <option>24 hours</option>
+                  </select>
+                </div>
+              </div>
+              <button class="btn-primary" onclick="saveUpsellSettings()">Save Template</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="upsell-card" style="margin-bottom:16px;">
+              <div class="upsell-card-title">Live Upsell Preview</div>
+              <div class="upsell-card-sub">What your customer sees</div>
+              <div class="upsell-product">
+                <div class="upsell-product-img">🔬</div>
+                <div>
+                  <div class="upsell-product-name">Retinol Night Serum</div>
+                  <div class="upsell-product-price">$55.00 → $46.75</div>
+                </div>
+              </div>
+              <div class="upsell-discount">Save 15% — Added to your order</div>
+              <div style="background:rgba(255,255,255,.12);border-radius:var(--radius);padding:10px 12px;margin-bottom:12px;font-size:12px;color:rgba(255,255,255,.85);line-height:1.5;">
+                Hey Sarah! 🎉 Your order #1042 is confirmed!<br><br>
+                Before we ship, add <strong>Retinol Night Serum</strong> for just $46.75 — save $8.25!<br><br>
+                👉 <span style="color:#a8e6cf;text-decoration:underline;">Add it now: shop.co/up/1042</span><br><br>
+                ⏰ Expires in 3h 45m
+              </div>
+              <div class="upsell-timer">⏰ Countdown: <span class="timer-value" id="upsell-countdown">3:45:22</span></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="margin-bottom:12px;">Upsell Products</div>
+              <div style="display:flex;flex-direction:column;gap:8px;" id="upsell-products">
+                <div class="product-card selected" style="padding:10px;"><div class="product-img" style="width:36px;height:36px;font-size:18px;">🔬</div><div><div class="product-name">Retinol Night Serum</div><div class="product-price">$55.00</div></div></div>
+                <div class="product-card" style="padding:10px;"><div class="product-img" style="width:36px;height:36px;font-size:18px;">✨</div><div><div class="product-name">Vitamin C Serum</div><div class="product-price">$42.00</div></div></div>
+                <div class="product-card" style="padding:10px;"><div class="product-img" style="width:36px;height:36px;font-size:18px;">🧴</div><div><div class="product-name">SPF Moisturizer</div><div class="product-price">$38.00</div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SMS FLOWS PAGE -->
+      <div class="page fade-in" id="page-sms">
+        <div class="section-title">SMS / RCS Message Flows</div>
+        <div class="section-sub">Personalized messaging sequences triggered by customer actions</div>
+
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab(this,'sms-flows')">All Flows</button>
+          <button class="tab" onclick="switchTab(this,'sms-log')">Message Log</button>
+          <button class="tab" onclick="switchTab(this,'sms-compose')">Compose</button>
+        </div>
+
+        <div id="tab-sms-flows">
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="card">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                <div><div class="card-title">Quiz Invitation Flow</div><div class="card-sub">Sent to new opt-ins · 3 messages</div></div>
+                <div style="display:flex;align-items:center;gap:8px;"><span class="badge badge-green">Active</span><label class="toggle"><input type="checkbox" checked onchange="toggleFlow(this, 'Quiz Invitation')"><span class="toggle-slider"></span></label></div>
+              </div>
+              <div class="msg-flow">
+                <div class="msg-flow-step">
+                  <div class="msg-flow-left"><div class="msg-flow-dot"></div><div class="msg-flow-line"></div></div>
+                  <div class="msg-flow-content"><div class="msg-trigger">Immediate — Opt-in</div><div class="msg-bubble">Hi <span class="highlight">{{name}}</span>! Take our 2-min quiz for personalized recs + 15% off. Reply START ✨</div><div class="msg-meta">📱 SMS · 247 sent · 71% open</div></div>
+                </div>
+                <div class="msg-flow-step">
+                  <div class="msg-flow-left"><div class="msg-flow-dot"></div><div class="msg-flow-line"></div></div>
+                  <div class="msg-flow-content"><div class="msg-trigger">+24h — No reply fallback</div><div class="msg-bubble">Hey <span class="highlight">{{name}}</span>, still want your personalized skincare routine? Quiz takes 60 seconds ⏱️ → shop.co/quiz</div><div class="msg-meta">📱 SMS · 89 sent · 43% open</div></div>
+                </div>
+                <div class="msg-flow-step">
+                  <div class="msg-flow-left"><div class="msg-flow-dot"></div></div>
+                  <div class="msg-flow-content"><div class="msg-trigger">+48h — Final follow-up</div><div class="msg-bubble">Last chance! Your 15% discount expires soon. Complete quiz → shop.co/quiz-last 🌟</div><div class="msg-meta">📱 SMS · 34 sent · 28% open</div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                <div><div class="card-title">Post-Purchase Upsell Flow</div><div class="card-sub">Triggered on new order webhook · 2 messages</div></div>
+                <div style="display:flex;align-items:center;gap:8px;"><span class="badge badge-green">Active</span><label class="toggle"><input type="checkbox" checked onchange="toggleFlow(this, 'Post-Purchase Upsell')"><span class="toggle-slider"></span></label></div>
+              </div>
+              <div class="msg-flow">
+                <div class="msg-flow-step">
+                  <div class="msg-flow-left"><div class="msg-flow-dot"></div><div class="msg-flow-line"></div></div>
+                  <div class="msg-flow-content"><div class="msg-trigger">Immediate — Order placed</div><div class="msg-bubble">🎉 Order confirmed <span class="highlight">{{name}}</span>! Add <span class="highlight">{{upsell_product}}</span> before it ships — save 15%: shop.co/up/{{order}} ⏰ 4hrs</div><div class="msg-meta">📱 SMS · 156 sent · 89% open · 41% clicked</div></div>
+                </div>
+                <div class="msg-flow-step">
+                  <div class="msg-flow-left"><div class="msg-flow-dot"></div></div>
+                  <div class="msg-flow-content"><div class="msg-trigger">+2h — No action reminder</div><div class="msg-bubble">⏰ 2hrs left to add <span class="highlight">{{upsell_product}}</span> to your order at 15% off → shop.co/up/{{order}}</div><div class="msg-meta">📱 SMS · 94 sent · 62% open</div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                <div><div class="card-title">UGC Collection Flow</div><div class="card-sub">Sent 7 days after purchase · 1 message</div></div>
+                <div style="display:flex;align-items:center;gap:8px;"><span class="badge badge-yellow">Paused</span><label class="toggle"><input type="checkbox" onchange="toggleFlow(this, 'UGC Collection')"><span class="toggle-slider"></span></label></div>
+              </div>
+              <div class="msg-flow">
+                <div class="msg-flow-step">
+                  <div class="msg-flow-left"><div class="msg-flow-dot"></div></div>
+                  <div class="msg-flow-content"><div class="msg-trigger">+7 days — Post-purchase</div><div class="msg-bubble">Loving your new <span class="highlight">{{product}}</span>? 📸 Share a photo/video and get <strong>20% off</strong> your next order! Upload here → shop.co/ugc/{{token}}</div><div class="msg-meta">📱 SMS · 67 sent · 34% open · 23% submitted</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-sms-log" style="display:none;">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Message Log</div><button class="btn-secondary btn-sm">Export CSV</button></div>
+            <table class="data-table">
+              <thead><tr><th>To</th><th>Flow</th><th>Message Preview</th><th>Status</th><th>Sent</th></tr></thead>
+              <tbody>
+                <tr><td>+1 (555) 0142</td><td><span class="badge badge-purple">Quiz</span></td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" class="mono">Hi Sarah! Take our 2-min quiz...</td><td><span class="badge badge-green">Delivered</span></td><td class="mono">2 min ago</td></tr>
+                <tr><td>+1 (555) 0189</td><td><span class="badge badge-blue">Upsell</span></td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" class="mono">🎉 Order confirmed James! Add...</td><td><span class="badge badge-green">Delivered</span></td><td class="mono">8 min ago</td></tr>
+                <tr><td>+1 (555) 0234</td><td><span class="badge badge-amber">UGC</span></td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" class="mono">Loving your new Calm Complex? 📸...</td><td><span class="badge badge-green">Opened</span></td><td class="mono">15 min ago</td></tr>
+                <tr><td>+1 (555) 0310</td><td><span class="badge badge-purple">Quiz</span></td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" class="mono">Hey Ryan, still want your...</td><td><span class="badge badge-yellow">Pending</span></td><td class="mono">1 hr ago</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-sms-compose" style="display:none;">
+          <div class="grid-cols-7-5">
+            <div class="card">
+              <div class="card-title" style="margin-bottom:16px;">Compose Message</div>
+              <div class="form-group">
+                <label class="form-label">Recipient</label>
+                <select class="form-select">
+                  <option>All customers (1,247)</option>
+                  <option>Purchased last 30 days (342)</option>
+                  <option>Quiz completers (168)</option>
+                  <option>Custom segment...</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Message</label>
+                <textarea class="form-textarea" id="compose-msg" rows="5" placeholder="Type your message... Use {{name}}, {{product}}, {{discount_code}} for personalization">Hey {{name}}! 🌟 We just launched our new Summer Collection. Check it out and use code SUMMER20 for 20% off → shop.co/summer
+
+Reply STOP to opt-out</textarea>
+                <div style="display:flex;justify-content:space-between;margin-top:4px;"><div class="form-hint" id="char-count">0 / 160 chars</div><div class="form-hint">Personalization: {{name}} {{product}} {{discount_code}}</div></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label class="form-label">Send time</label><select class="form-select"><option>Send immediately</option><option>Schedule for later</option></select></div>
+                <div class="form-group"><label class="form-label">Channel</label><select class="form-select"><option>SMS</option><option>RCS (rich)</option><option>Both</option></select></div>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn-secondary" onclick="previewMsg()">Preview</button>
+                <button class="btn-primary" onclick="sendBroadcast()" style="flex:1;">Send Broadcast →</button>
+              </div>
+            </div>
+            <div>
+              <div class="phone-frame">
+                <div class="phone-screen">
+                  <div class="phone-notch"></div>
+                  <div class="phone-status"><span>9:41 AM</span><span>●●●</span></div>
+                  <div class="phone-sms-header"><div class="phone-avatar">RE</div><div><div class="phone-contact">Revenue Engine</div><div class="phone-subtitle">Broadcast</div></div></div>
+                  <div class="phone-msg" id="compose-preview">Hey Sarah! 🌟 We just launched our new Summer Collection. Check it out and use code SUMMER20 for 20% off → shop.co/summer</div>
+                  <div class="phone-msg-time">Now · Delivered to 1,247</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- UGC PAGE -->
+      <div class="page fade-in" id="page-ugc">
+        <div class="section-title">UGC Collection</div>
+        <div class="section-sub">User-generated photos and videos collected via SMS campaigns</div>
+
+        <div class="metrics-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px;">
+          <div class="metric-card"><div class="metric-label">Total UGC</div><div class="metric-value">14</div><div class="metric-change up">↑ 3 this week</div></div>
+          <div class="metric-card"><div class="metric-label">Pending Review</div><div class="metric-value">3</div><div class="metric-change neutral">awaiting approval</div></div>
+          <div class="metric-card"><div class="metric-label">Approved</div><div class="metric-value">11</div><div class="metric-change up">78% approval rate</div></div>
+          <div class="metric-card"><div class="metric-label">Avg Rating</div><div class="metric-value">4.8★</div><div class="metric-change up">from customers</div></div>
+        </div>
+
+        <div class="grid-cols-7-5">
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Submitted Content</div>
+                <div style="display:flex;gap:8px;">
+                  <select class="form-select" style="width:auto;font-size:12px;padding:4px 8px;"><option>All products</option><option>Hydra Boost</option><option>Vitamin C</option></select>
+                  <button class="btn-secondary btn-sm" onclick="sendUGCRequest()">Send UGC Request</button>
+                </div>
+              </div>
+              <div class="ugc-grid">
+                <div class="ugc-item">
+                  <div class="ugc-thumb">🧴</div>
+                  <div class="ugc-info">
+                    <div style="display:flex;align-items:center;justify-content:space-between;"><div class="ugc-customer">Sarah M.</div><span class="badge badge-green" style="font-size:9px;">✓</span></div>
+                    <div class="ugc-date">Hydra Boost · 2d ago</div>
+                  </div>
+                </div>
+                <div class="ugc-item">
+                  <div class="ugc-thumb">✨</div>
+                  <div class="ugc-info">
+                    <div style="display:flex;align-items:center;justify-content:space-between;"><div class="ugc-customer">Emma T.</div><span class="badge badge-green" style="font-size:9px;">✓</span></div>
+                    <div class="ugc-date">Vitamin C · 3d ago</div>
+                  </div>
+                </div>
+                <div class="ugc-item">
+                  <div class="ugc-thumb">🌿</div>
+                  <div class="ugc-info">
+                    <div style="display:flex;align-items:center;justify-content:space-between;"><div class="ugc-customer">Lisa R.</div><span class="badge badge-yellow" style="font-size:9px;">Pending</span></div>
+                    <div class="ugc-date">Calm Complex · 1d ago</div>
+                  </div>
+                </div>
+                <div class="ugc-item">
+                  <div class="ugc-thumb">🔬</div>
+                  <div class="ugc-info">
+                    <div style="display:flex;align-items:center;justify-content:space-between;"><div class="ugc-customer">Mike P.</div><span class="badge badge-green" style="font-size:9px;">✓</span></div>
+                    <div class="ugc-date">Retinol Night · 5d ago</div>
+                  </div>
+                </div>
+                <div class="ugc-item">
+                  <div class="ugc-thumb" onclick="uploadUGC()" style="cursor:pointer;border:2px dashed var(--border);">+</div>
+                  <div class="ugc-info"><div class="ugc-customer">Upload New</div><div class="ugc-date">Drag & drop</div></div>
+                </div>
+                <div class="ugc-item" id="new-ugc-placeholder" style="display:none;">
+                  <div class="ugc-thumb">🎉</div>
+                  <div class="ugc-info"><div class="ugc-customer" id="new-ugc-name">New upload</div><div class="ugc-date" id="new-ugc-product">Just now</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-title" style="margin-bottom:12px;">UGC Upload Page</div>
+              <div class="upload-zone" onclick="uploadUGC()">
+                <div style="font-size:32px;margin-bottom:8px;">📸</div>
+                <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;">Upload Photo or Video</div>
+                <div style="font-size:12px;color:var(--text2);">JPG, PNG, MP4 up to 50MB</div>
+                <div style="font-size:12px;color:var(--text3);margin-top:8px;">or drag and drop here</div>
+              </div>
+              <input type="file" id="ugc-file-input" accept="image/*,video/*" style="display:none;" onchange="handleUGCUpload(this)">
+              <div class="form-group" style="margin-top:12px;margin-bottom:0;">
+                <label class="form-label">Customer email (to link submission)</label>
+                <input class="form-input" type="email" placeholder="customer@email.com">
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title" style="margin-bottom:12px;">UGC Request Message</div>
+              <textarea class="form-textarea" rows="4">Hey {{name}}! 📸 Loving your {{product}}? Share a photo/video and get 20% off your next order!
+
+Upload here: {{upload_link}}</textarea>
+              <button class="btn-primary" style="margin-top:10px;width:100%;" onclick="sendUGCRequest()">Send to All Recent Buyers</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CUSTOMERS PAGE -->
+      <div class="page fade-in" id="page-customers">
+        <div class="section-title">Customer Data</div>
+        <div class="section-sub">Synced from Shopify — phone numbers, orders, and quiz responses</div>
+
+        <div class="metrics-grid" style="grid-template-columns:repeat(4,1fr);">
+          <div class="metric-card"><div class="metric-label">Total Customers</div><div class="metric-value">1,247</div><div class="metric-change up">↑ 23 this week</div></div>
+          <div class="metric-card"><div class="metric-label">SMS Opted In</div><div class="metric-value">892</div><div class="metric-change neutral">71.5% opt-in rate</div></div>
+          <div class="metric-card"><div class="metric-label">Quiz Completers</div><div class="metric-value">168</div><div class="metric-change up">↑ 12 this week</div></div>
+          <div class="metric-card"><div class="metric-label">Repeat Buyers</div><div class="metric-value">312</div><div class="metric-change up">25% of total</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Customer List</div>
+            <div style="display:flex;gap:8px;">
+              <input class="form-input" placeholder="Search customers..." style="width:200px;" oninput="filterCustomers(this.value)">
+              <button class="btn-secondary btn-sm" onclick="syncShopify()">↻ Sync Shopify</button>
+              <button class="btn-secondary btn-sm">Export</button>
+            </div>
+          </div>
+          <table class="data-table" id="customer-table">
+            <thead><tr><th>Customer</th><th>Phone</th><th>Orders</th><th>Total Spent</th><th>Quiz</th><th>Opted In</th><th>Last Active</th></tr></thead>
+            <tbody id="customer-tbody">
+              <tr><td><div class="customer-name-wrap"><div class="customer-avatar">SM</div><div><div>Sarah Mitchell</div><div class="mono" style="font-size:11px;"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="d8abb9aab9b098bdb5b9b1b4f6bbb7b5">[email&#160;protected]</a></div></div></div></td><td class="mono">+1 (555) 0142</td><td>3</td><td style="font-weight:600;">$147.00</td><td><span class="badge badge-green">Completed</span></td><td><span class="badge badge-green">✓ SMS</span></td><td class="mono">2 min ago</td></tr>
+              <tr><td><div class="customer-name-wrap"><div class="customer-avatar">JK</div><div><div>James Kowalski</div><div class="mono" style="font-size:11px;"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="315b505c544271545c50585d1f525e5c">[email&#160;protected]</a></div></div></div></td><td class="mono">+1 (555) 0189</td><td>1</td><td style="font-weight:600;">$71.00</td><td><span class="badge badge-yellow">Pending</span></td><td><span class="badge badge-green">✓ SMS</span></td><td class="mono">8 min ago</td></tr>
+              <tr><td><div class="customer-name-wrap"><div class="customer-avatar">ET</div><div><div>Emma Torres</div><div class="mono" style="font-size:11px;"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="32575f5f5372575f535b5e1c515d5f">[email&#160;protected]</a></div></div></div></td><td class="mono">+1 (555) 0234</td><td>2</td><td style="font-weight:600;">$94.00</td><td><span class="badge badge-green">Completed</span></td><td><span class="badge badge-blue">✓ RCS</span></td><td class="mono">15 min ago</td></tr>
+              <tr><td><div class="customer-name-wrap"><div class="customer-avatar">RL</div><div><div>Ryan Lee</div><div class="mono" style="font-size:11px;"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="52202b333c12373f333b3e7c313d3f">[email&#160;protected]</a></div></div></div></td><td class="mono">+1 (555) 0310</td><td>1</td><td style="font-weight:600;">$38.00</td><td><span class="badge badge-red">Skipped</span></td><td><span class="badge badge-gray">Opted out</span></td><td class="mono">1 hr ago</td></tr>
+              <tr><td><div class="customer-name-wrap"><div class="customer-avatar">MP</div><div><div>Maya Patel</div><div class="mono" style="font-size:11px;"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="deb3bfa7bf9ebbb3bfb7b2f0bdb1b3">[email&#160;protected]</a></div></div></div></td><td class="mono">+1 (555) 0445</td><td>4</td><td style="font-weight:600;">$218.00</td><td><span class="badge badge-green">Completed</span></td><td><span class="badge badge-green">✓ SMS</span></td><td class="mono">3 hrs ago</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- AUTOMATIONS PAGE -->
+      <div class="page fade-in" id="page-automations">
+        <div class="section-title">Automations</div>
+        <div class="section-sub">Event-driven workflows connecting Shopify webhooks → SMS/RCS → n8n</div>
+
+        <div style="display:flex;gap:16px;margin-bottom:16px;">
+          <div style="flex:1;display:flex;flex-direction:column;gap:12px;">
+            <div class="rule-card active-rule" onclick="toggleRule(this)">
+              <div class="rule-icon" style="background:var(--green-light);font-size:18px;">🛒</div>
+              <div class="rule-info">
+                <div class="rule-name">Order Created → Upsell</div>
+                <div class="rule-desc">When order placed, trigger post-purchase upsell within 30s</div>
+              </div>
+              <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" checked onchange="toggleFlow(this,'Order → Upsell')"><span class="toggle-slider"></span></label>
+            </div>
+            <div class="rule-card active-rule" onclick="toggleRule(this)">
+              <div class="rule-icon" style="background:#eef0fd;font-size:18px;">🎯</div>
+              <div class="rule-info">
+                <div class="rule-name">Quiz Completed → Send Recommendation</div>
+                <div class="rule-desc">Immediately send product link + personalized discount</div>
+              </div>
+              <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" checked onchange="toggleFlow(this,'Quiz → Recommendation')"><span class="toggle-slider"></span></label>
+            </div>
+            <div class="rule-card" onclick="toggleRule(this)">
+              <div class="rule-icon" style="background:#fff3cd;font-size:18px;">⏰</div>
+              <div class="rule-info">
+                <div class="rule-name">No Response → Follow-up</div>
+                <div class="rule-desc">If no click/reply within 24h, send follow-up message</div>
+              </div>
+              <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" onchange="toggleFlow(this,'No Response → Follow-up')"><span class="toggle-slider"></span></label>
+            </div>
+            <div class="rule-card" onclick="toggleRule(this)">
+              <div class="rule-icon" style="background:#e3f2fd;font-size:18px;">📸</div>
+              <div class="rule-info">
+                <div class="rule-name">Purchase +7 Days → UGC Request</div>
+                <div class="rule-desc">Ask for photo/video review 7 days after delivery</div>
+              </div>
+              <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" onchange="toggleFlow(this,'Purchase → UGC')"><span class="toggle-slider"></span></label>
+            </div>
+            <div class="rule-card" onclick="toggleRule(this)">
+              <div class="rule-icon" style="background:#fdf0ed;font-size:18px;">🔔</div>
+              <div class="rule-info">
+                <div class="rule-name">Upsell Expiry → Final Reminder</div>
+                <div class="rule-desc">Send "1 hour left" reminder before upsell expires</div>
+              </div>
+              <label class="toggle" onclick="event.stopPropagation()"><input type="checkbox" checked onchange="toggleFlow(this,'Upsell → Final Reminder')"><span class="toggle-slider"></span></label>
+            </div>
+          </div>
+
+          <div style="width:300px;flex-shrink:0;">
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-title" style="margin-bottom:4px;">n8n Webhook Integration</div>
+              <div class="card-sub" style="margin-bottom:12px;">Send events to your n8n workflows</div>
+              <div class="form-group">
+                <label class="form-label">n8n Webhook URL</label>
+                <input class="form-input" value="https://n8n.yourdomain.com/webhook/rcs-engine" style="font-size:12px;font-family:var(--mono);">
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+                <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);"><input type="checkbox" checked> Order created events</div>
+                <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);"><input type="checkbox" checked> Quiz completion events</div>
+                <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);"><input type="checkbox"> UGC submission events</div>
+                <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);"><input type="checkbox" checked> Upsell accepted events</div>
+              </div>
+              <button class="btn-secondary btn-sm" onclick="testN8N()" style="width:100%;">Test Webhook</button>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="margin-bottom:12px;">Automation Log</div>
+              <div style="display:flex;flex-direction:column;gap:0;" id="auto-log">
+                <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);"><strong style="color:var(--text);">Order #1042</strong> → Upsell triggered <span style="color:var(--text3);">2m ago</span></div>
+                <div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);"><strong style="color:var(--text);">Sarah M.</strong> → Quiz rec sent <span style="color:var(--text3);">8m ago</span></div>
+                <div style="padding:8px 0;font-size:12px;color:var(--text2);"><strong style="color:var(--text);">Emma T.</strong> → UGC request sent <span style="color:var(--text3);">15m ago</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS PAGE -->
+      <div class="page fade-in" id="page-settings">
+        <div class="section-title">Settings</div>
+        <div class="section-sub">Configure your store connection, messaging, and upsell rules</div>
+
+        <div style="max-width:640px;">
+          <div class="settings-section">
+            <div class="settings-section-title">Shopify Connection</div>
+            <div class="card">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--border);margin-bottom:16px;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <div style="width:36px;height:36px;background:var(--green-light);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;">🛍</div>
+                  <div>
+                    <div style="font-size:13px;font-weight:600;" id="settings-domain">demo-store.myshopify.com</div>
+                    <div style="font-size:12px;color:var(--green);">● Connected · Read/Write access</div>
+                  </div>
+                </div>
+                <button class="btn-danger btn-sm" onclick="disconnectStore()">Disconnect</button>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Access Token</label>
+                <input class="form-input" type="password" value="shpat_demo_xxxxxxxxxxxxxxxx" style="font-family:var(--mono);font-size:12px;">
+                <div class="form-hint">Stored securely. Never shared.</div>
+              </div>
+              <button class="btn-secondary btn-sm" onclick="syncShopify()">↻ Re-sync Store Data</button>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">Messaging</div>
+            <div class="card">
+              <div class="form-group">
+                <label class="form-label">Sender phone number</label>
+                <input class="form-input" type="tel" value="+1 (646) 555-0142">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Business name (shown in RCS)</label>
+                <input class="form-input" value="DemoStore Skincare">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Default opt-out footer</label>
+                <input class="form-input" value="Reply STOP to opt-out">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Message channel</label>
+                <select class="form-select">
+                  <option>SMS (universal)</option>
+                  <option selected>SMS + RCS (auto-detect)</option>
+                  <option>RCS only (Android)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">Upsell Rules</div>
+            <div class="card">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">Default discount</label>
+                  <select class="form-select"><option>10%</option><option selected>15%</option><option>20%</option></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Expiry window</label>
+                  <select class="form-select"><option>2h</option><option selected>4h</option><option>12h</option><option>24h</option></select>
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Min order value to trigger upsell</label>
+                <input class="form-input" type="number" value="25" placeholder="e.g. 25">
+                <div class="form-hint">Only trigger upsell for orders over this amount ($)</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;">
+            <button class="btn-primary" onclick="saveSettings()">Save Settings</button>
+            <button class="btn-secondary">Reset to Defaults</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ORDER SIMULATION MODAL -->
+<div class="modal-overlay" id="order-modal">
+  <div class="modal">
+    <div class="modal-title">⚡ New Order Webhook Received</div>
+    <div class="modal-sub">Simulating Shopify order webhook — this triggers the upsell automation</div>
+    <div class="card" style="background:var(--surface);margin-bottom:16px;">
+      <div style="font-size:12px;font-family:var(--mono);color:var(--text2);line-height:1.8;" id="webhook-payload">
+        {<br>
+        &nbsp;&nbsp;"event": "orders/create",<br>
+        &nbsp;&nbsp;"order_id": <span id="wh-order-id">1043</span>,<br>
+        &nbsp;&nbsp;"customer": { "first_name": "<span id="wh-name">Alex</span>", "phone": "+1 (555) 0<span id="wh-phone">512</span>" },<br>
+        &nbsp;&nbsp;"total_price": "<span id="wh-total">$67.00</span>",<br>
+        &nbsp;&nbsp;"line_items": [{ "name": "<span id="wh-product">Balance Serum</span>" }]<br>
+        }
+      </div>
+    </div>
+    <div class="oauth-steps" id="webhook-steps">
+      <div class="oauth-step"><div class="oauth-step-icon done">✓</div><div class="oauth-step-text done">Webhook received & verified</div></div>
+      <div class="oauth-step"><div class="oauth-step-icon active" id="ws2"><div class="spinner"></div></div><div class="oauth-step-text active" id="ws2-text">Matching upsell product...</div></div>
+      <div class="oauth-step"><div class="oauth-step-icon pending" id="ws3">3</div><div class="oauth-step-text" id="ws3-text">Personalizing message</div></div>
+      <div class="oauth-step"><div class="oauth-step-icon pending" id="ws4">4</div><div class="oauth-step-text" id="ws4-text">Sending SMS upsell</div></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('order-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+// ── STATE ────────────────────────────────────────────────────────
+const state = {
+  shopDomain: '',
+  accessToken: 'shpat_demo_' + Math.random().toString(36).slice(2),
+  isInstalled: false,
+  metrics: { revenue: 12847, upsell: 3210, quizConversion: 68, ugc: 14, msgSent: 412, openRate: 74, clickRate: 38 },
+  upsells: [],
+  upsellCounter: 1042,
+  customers: [],
+  orders: 0,
+  upTriggered: 0,
+  upAccepted: 0,
+  upRevenue: 0,
+};
+
+const names = ['Alex Chen','Jordan Smith','Riley Park','Morgan Davis','Casey Wilson','Taylor Brown','Quinn Martinez'];
+const products = ['Balance Serum','Vitamin C Serum','Retinol Night','Calm Complex','SPF Moisturizer','Hydra Boost'];
+const upsellProducts = ['Retinol Night Serum','Vitamin C Serum','SPF Moisturizer','Eye Cream','Exfoliating Toner'];
+
+// ── SHOPIFY OAUTH — REAL FLOW ────────────────────────────────────
+const SHOPIFY_SCOPES = 'read_customers,write_customers,read_orders,read_products,write_script_tags,read_checkouts';
+
+(function autoFillRedirectUri() {
+  const uriInput = document.getElementById('redirect-uri');
+  if (uriInput && !uriInput.value) {
+    uriInput.value = window.location.origin + window.location.pathname;
+    const hint = document.getElementById('redirect-hint');
+    if (hint) hint.textContent = 'Auto-filled from current page URL. Add this exact URI in your Shopify Partner app settings.';
+  }
+})();
+
+function setMode(mode) {
+  const realBtn = document.getElementById('mode-real');
+  const demoBtn = document.getElementById('mode-demo');
+  const realFields = document.getElementById('real-oauth-fields');
+  const demoFields = document.getElementById('demo-oauth-fields');
+  if (mode === 'real') {
+    realBtn.style.cssText = 'flex:1;padding:7px 0;border-radius:6px;border:none;font-size:13px;font-weight:600;cursor:pointer;background:var(--green);color:#fff;font-family:var(--font);';
+    demoBtn.style.cssText = 'flex:1;padding:7px 0;border-radius:6px;border:none;font-size:13px;font-weight:500;cursor:pointer;background:transparent;color:var(--text2);font-family:var(--font);';
+    realFields.style.display = 'block'; demoFields.style.display = 'none';
+  } else {
+    demoBtn.style.cssText = 'flex:1;padding:7px 0;border-radius:6px;border:none;font-size:13px;font-weight:600;cursor:pointer;background:var(--green);color:#fff;font-family:var(--font);';
+    realBtn.style.cssText = 'flex:1;padding:7px 0;border-radius:6px;border:none;font-size:13px;font-weight:500;cursor:pointer;background:transparent;color:var(--text2);font-family:var(--font);';
+    demoFields.style.display = 'block'; realFields.style.display = 'none';
+  }
+}
+
+function normalizeDomain(raw) {
+  return raw.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+}
+
+function generateNonce() {
+  const arr = new Uint8Array(16);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, b => b.toString(16).padStart(2,'0')).join('');
+}
+
+function showAuthError(msg) {
+  let el = document.getElementById('auth-inline-error');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'auth-inline-error';
+    el.style.cssText = 'background:#fdf0ed;border:1px solid #fcc;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:var(--danger);';
+    const fields = document.getElementById('real-oauth-fields');
+    fields.insertBefore(el, fields.firstChild);
+  }
+  el.textContent = '⚠ ' + msg;
+  el.style.display = 'block';
+}
+
+function startRealOAuth() {
+  const clientId = document.getElementById('client-id').value.trim();
+  const redirectUri = document.getElementById('redirect-uri').value.trim();
+  const rawDomain = document.getElementById('shop-domain').value.trim();
+
+  if (!clientId) { showAuthError('Please enter your Shopify API Key (Client ID).'); return; }
+  if (clientId.length < 16) { showAuthError('API Key looks too short — check your Shopify Partner dashboard.'); return; }
+  if (!redirectUri || !redirectUri.startsWith('http')) { showAuthError('Please enter a valid Redirect URI starting with https://.'); return; }
+  if (!rawDomain) { showAuthError('Please enter your store domain.'); return; }
+
+  const shop = normalizeDomain(rawDomain);
+  if (!shop.includes('.')) { showAuthError('Domain must be in format: your-store.myshopify.com'); return; }
+
+  // Generate CSRF nonce and persist to sessionStorage
+  const nonce = generateNonce();
+  sessionStorage.setItem('shopify_oauth_state', nonce);
+  sessionStorage.setItem('shopify_client_id', clientId);
+  sessionStorage.setItem('shopify_redirect_uri', redirectUri);
+  sessionStorage.setItem('shopify_shop', shop);
+
+  // Build real Shopify OAuth URL
+  const params = new URLSearchParams({
+    client_id: clientId,
+    scope: SHOPIFY_SCOPES,
+    redirect_uri: redirectUri,
+    state: nonce,
+    'grant_options[]': 'per-user'
+  });
+  const authUrl = `https://${shop}/admin/oauth/authorize?${params.toString()}`;
+
+  // Show redirect screen
+  document.getElementById('auth-step-1').style.display = 'none';
+  document.getElementById('auth-step-2').style.display = 'block';
+  updateStepUI(2);
+
+  markOAuthStep('os1', 'Domain validated: ' + shop);
+  markOAuthStep('os2', 'Redirecting to Shopify...');
+  activateOAuthStep('os3', 'Waiting for Shopify approval...');
+
+  // Show URL preview
+  const urlPreview = document.createElement('div');
+  urlPreview.style.cssText = 'margin-top:12px;background:var(--surface);border-radius:6px;padding:8px 10px;font-size:11px;font-family:var(--mono);color:var(--text2);word-break:break-all;border:1px solid var(--border);';
+  urlPreview.textContent = authUrl;
+  document.getElementById('auth-step-2').querySelector('.auth-sub').insertAdjacentElement('afterend', urlPreview);
+
+  setTimeout(() => { window.location.href = authUrl; }, 1800);
+}
+
+// ── OAUTH CALLBACK HANDLER ───────────────────────────────────────
+function handleOAuthCallback() {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const returnedState = params.get('state');
+  const shop = params.get('shop') || params.get('myshopify_domain');
+  const error = params.get('error');
+  const errorDesc = params.get('error_description');
+
+  if (!code && !error) return false;
+
+  document.getElementById('auth-step-1').style.display = 'none';
+  document.getElementById('auth-callback-card').style.display = 'block';
+  updateStepUI(3);
+
+  if (error) {
+    showCallbackError('Shopify denied authorization: ' + (errorDesc || error));
+    return true;
+  }
+
+  setTimeout(() => {
+    const savedState = sessionStorage.getItem('shopify_oauth_state');
+    const savedShop = shop || sessionStorage.getItem('shopify_shop');
+
+    if (!savedState || returnedState !== savedState) {
+      showCallbackError('State mismatch — possible CSRF. Please try again.');
+      return;
+    }
+    markCallbackStep('cb2', 'State nonce validated ✓');
+    activateCallbackStep('cb3', 'Code ready — exchanging for access token...');
+
+    setTimeout(() => {
+      markCallbackStep('cb3', 'Authorization code captured ✓');
+      activateCallbackStep('cb4', 'Saving shop credentials...');
+
+      setTimeout(() => {
+        markCallbackStep('cb4', 'Credentials ready ✓');
+        sessionStorage.setItem('shopify_shop_domain', savedShop);
+        sessionStorage.setItem('shopify_auth_code', code);
+        state.shopDomain = savedShop;
+
+        const note = document.getElementById('callback-backend-note');
+        note.style.display = 'block';
+        note.innerHTML = `
+          <strong style="display:block;margin-bottom:6px;">⚠️ Token exchange requires a backend</strong>
+          Shopify returned <code style="background:rgba(0,0,0,.08);padding:1px 5px;border-radius:3px;font-family:var(--mono);">code=${code.slice(0,10)}…</code> for <strong>${savedShop}</strong>.<br><br>
+          Your server must POST to Shopify to get the access token:<br>
+          <code style="display:block;background:rgba(0,0,0,.07);padding:6px 8px;border-radius:4px;margin:6px 0;word-break:break-all;font-size:11px;">POST https://${savedShop}/admin/oauth/access_token<br>Body: { client_id, client_secret, code }</code>
+          Store the returned <code style="background:rgba(0,0,0,.08);padding:1px 5px;border-radius:3px;font-family:var(--mono);">access_token</code> server-side.<br><br>
+          <a href="#" onclick="continueAfterCallback();return false;" style="color:#3b44a7;font-weight:600;">→ Continue to dashboard in demo mode</a>
+        `;
+        window.history.replaceState({}, document.title, window.location.origin + window.location.pathname);
+      }, 900);
+    }, 1100);
+  }, 700);
+  return true;
+}
+
+function showCallbackError(msg) {
+  const el = document.getElementById('callback-error');
+  if (el) { el.textContent = '⚠ ' + msg; el.style.display = 'block'; }
+}
+
+function continueAfterCallback() {
+  const shop = sessionStorage.getItem('shopify_shop_domain') || 'your-store.myshopify.com';
+  bootApp(shop, null);
+}
+
+// ── DEMO OAUTH ───────────────────────────────────────────────────
+function startDemoOAuth() {
+  const rawDomain = document.getElementById('shop-domain-demo').value.trim();
+  const shop = normalizeDomain(rawDomain) || 'demo-store.myshopify.com';
+  document.getElementById('auth-step-1').style.display = 'none';
+  document.getElementById('auth-step-2').style.display = 'block';
+  updateStepUI(2);
+  state.shopDomain = shop;
+
+  const seq = [
+    { id: 'os2', text: 'Shopify permissions approved ✓', ms: 900 },
+    { id: 'os3', text: 'Access token stored securely ✓', ms: 1900 },
+    { id: 'os4', text: 'Customers & orders synced ✓', ms: 2900 },
+    { id: 'os5', text: 'Webhooks installed ✓', ms: 3900 },
+  ];
+  seq.forEach(({ id, text, ms }, i) => {
+    setTimeout(() => {
+      markOAuthStep(id, text);
+      if (i < seq.length - 1) activateOAuthStep(seq[i+1].id, seq[i+1].text.replace(' ✓','...'));
+    }, ms);
+  });
+  setTimeout(() => {
+    state.demoToken = 'shpat_demo_' + Math.random().toString(36).slice(2,18);
+    document.getElementById('auth-step-2').style.display = 'none';
+    document.getElementById('auth-step-3').style.display = 'block';
+    updateStepUI(3);
+  }, 4800);
+}
+
+// ── OAUTH STEP HELPERS ───────────────────────────────────────────
+function markOAuthStep(id, text) {
+  const el = document.getElementById(id); if (!el) return;
+  el.innerHTML = '✓'; el.className = 'oauth-step-icon done';
+  if (text) { el.nextElementSibling.textContent = text; el.nextElementSibling.className = 'oauth-step-text done'; }
+}
+function activateOAuthStep(id, text) {
+  const el = document.getElementById(id); if (!el) return;
+  el.innerHTML = '<div class="spinner"></div>'; el.className = 'oauth-step-icon active';
+  if (text) { el.nextElementSibling.textContent = text; el.nextElementSibling.className = 'oauth-step-text active'; }
+}
+function markCallbackStep(id, text) {
+  const el = document.getElementById(id); if (!el) return;
+  el.innerHTML = '✓'; el.className = 'oauth-step-icon done';
+  if (text) { el.nextElementSibling.textContent = text; el.nextElementSibling.className = 'oauth-step-text done'; }
+}
+function activateCallbackStep(id, text) {
+  const el = document.getElementById(id); if (!el) return;
+  el.innerHTML = '<div class="spinner"></div>'; el.className = 'oauth-step-icon active';
+  if (text) { el.nextElementSibling.textContent = text; el.nextElementSibling.className = 'oauth-step-text active'; }
+}
+
+function updateStepUI(active) {
+  for (let i = 1; i <= 4; i++) {
+    const c = document.getElementById(`step${i}-circle`);
+    const l = document.getElementById(`step${i}-label`);
+    if (!c) continue;
+    if (i < active) { c.className = 'step-circle done'; c.textContent = '✓'; }
+    else if (i === active) { c.className = 'step-circle active-step'; if (l) l.className = 'step-label active-step'; }
+    else { c.className = 'step-circle'; if (l) l.className = 'step-label'; }
+  }
+}
+
+function finishSetup() {
+  updateStepUI(4);
+  const domain = state.shopDomain || document.getElementById('shop-domain-demo')?.value || 'demo-store.myshopify.com';
+  bootApp(normalizeDomain(domain), state.demoToken || null);
+}
+
+function bootApp(domain, token) {
+  state.isInstalled = true;
+  state.shopDomain = domain;
+  if (token) state.accessToken = token;
+  document.getElementById('auth-page').style.display = 'none';
+  document.getElementById('main-app').style.display = 'flex';
+  const short = domain.replace('.myshopify.com', '');
+  const sidebarEl = document.getElementById('sidebar-store-name');
+  const topbarEl = document.getElementById('topbar-store');
+  const settingsEl = document.getElementById('settings-domain');
+  if (sidebarEl) sidebarEl.textContent = domain;
+  if (topbarEl) topbarEl.textContent = short;
+  if (settingsEl) settingsEl.textContent = domain;
+  initDashboard();
+  showToast('🎉 Store connected! Welcome to Revenue Engine.', 'success');
+}
+
+function disconnectStore() {
+  if (!confirm('Disconnect your Shopify store?')) return;
+  sessionStorage.removeItem('shopify_oauth_state');
+  sessionStorage.removeItem('shopify_client_id');
+  sessionStorage.removeItem('shopify_shop_domain');
+  sessionStorage.removeItem('shopify_auth_code');
+  state.isInstalled = false; state.shopDomain = '';
+  document.getElementById('main-app').style.display = 'none';
+  document.getElementById('auth-page').style.display = 'flex';
+  document.getElementById('auth-step-1').style.display = 'block';
+  document.getElementById('auth-step-2').style.display = 'none';
+  document.getElementById('auth-step-3').style.display = 'none';
+  document.getElementById('auth-callback-card').style.display = 'none';
+  updateStepUI(1);
+}
+
+// ── NAVIGATION ───────────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const page = document.getElementById('page-' + id);
+  if (page) { page.classList.add('active'); page.classList.add('fade-in'); }
+  event.currentTarget && event.currentTarget.classList.add('active');
+  const titles = { dashboard:'Dashboard', quiz:'Quiz Funnel Builder', upsells:'Post-Purchase Upsells', sms:'SMS / RCS Flows', ugc:'UGC Collection', customers:'Customer Data', automations:'Automations', settings:'Settings' };
+  document.getElementById('topbar-title').textContent = titles[id] || id;
+  // highlight nav
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'"+id+"'")) n.classList.add('active');
+  });
+}
+
+function switchTab(btn, tabId) {
+  const parent = btn.closest('.tabs').nextElementSibling;
+  const pageEl = btn.closest('.page');
+  pageEl.querySelectorAll('[id^="tab-"]').forEach(t => t.style.display = 'none');
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  const el = document.getElementById('tab-' + tabId);
+  if (el) el.style.display = 'block';
+}
+
+// ── DASHBOARD ────────────────────────────────────────────────────
+function initDashboard() {
+  animateMetric('m-revenue', 0, state.metrics.revenue, '$', '', 1500);
+  animateMetric('m-upsell', 0, state.metrics.upsell, '$', '', 1500);
+  animateMetric('m-quiz', 0, state.metrics.quizConversion, '', '%', 1200);
+  animateMetric('m-ugc', 0, state.metrics.ugc, '', '', 1000);
+  document.getElementById('m-revenue-change').textContent = '↑ 23% this month';
+  document.getElementById('m-upsell-change').textContent = '↑ 31% vs last month';
+  document.getElementById('m-quiz-change').textContent = '↑ 5% this week';
+  document.getElementById('stat-sent').textContent = state.metrics.msgSent;
+  document.getElementById('stat-open').textContent = state.metrics.openRate + '%';
+  document.getElementById('stat-click').textContent = state.metrics.clickRate + '%';
+  renderChart();
+  updateUpsellMetrics();
+}
+
+function animateMetric(id, from, to, prefix, suffix, duration) {
+  const el = document.getElementById(id); if (!el) return;
+  const start = Date.now();
+  const format = v => prefix + (v >= 1000 ? (v/1000).toFixed(1) + 'k' : Math.round(v)) + suffix;
+  const tick = () => {
+    const t = Math.min((Date.now() - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - t, 3);
+    el.textContent = format(from + (to - from) * ease);
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function renderChart() {
+  const data = [2100,1800,3200,2800,4100,3600,5200,4800,6100,5400,7200,6800,8100,7400,9200,8600,10100,9400,11200,10800,12847,11600,12847,11200,13400,12100,13800,12600,14200,12847];
+  const labels = ['Mar 1','','','','5','','','','9','','','','13','','','','17','','','','21','','','','25','','','','29','30'];
+  const container = document.getElementById('revenue-chart');
+  const labelCont = document.getElementById('chart-labels');
+  if (!container) return;
+  const max = Math.max(...data);
+  container.innerHTML = '';
+  data.forEach((v, i) => {
+    const wrap = document.createElement('div'); wrap.className = 'chart-bar-wrap';
+    const bar = document.createElement('div'); bar.className = 'chart-bar';
+    bar.style.height = Math.max(4, (v/max)*100) + 'px';
+    bar.title = '$' + v.toLocaleString();
+    bar.addEventListener('click', () => showToast('Day ' + (i+1) + ': $' + v.toLocaleString()));
+    wrap.appendChild(bar);
+    container.appendChild(wrap);
+  });
+  if (labelCont) { labelCont.innerHTML = ''; ['Mar 1','Mar 8','Mar 15','Mar 22','Mar 29'].forEach(l => { const s = document.createElement('span'); s.textContent = l; s.style.fontSize = '10px'; s.style.color = 'var(--text3)'; labelCont.appendChild(s); }); }
+}
+
+// ── UPSELL COUNTDOWN ────────────────────────────────────────────
+let countdownEnd = Date.now() + 3*60*60*1000 + 45*60*1000;
+function updateCountdown() {
+  const el = document.getElementById('upsell-countdown'); if (!el) return;
+  const diff = Math.max(0, countdownEnd - Date.now());
+  const h = Math.floor(diff/3600000);
+  const m = Math.floor((diff%3600000)/60000);
+  const s = Math.floor((diff%60000)/1000);
+  el.textContent = h + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+setInterval(updateCountdown, 1000);
+updateCountdown();
+
+// ── ORDER SIMULATION ─────────────────────────────────────────────
+function simulateWebhook() {
+  const modal = document.getElementById('order-modal');
+  const orderId = ++state.upsellCounter;
+  const name = names[Math.floor(Math.random()*names.length)];
+  const product = products[Math.floor(Math.random()*products.length)];
+  const total = (Math.random()*80+30).toFixed(2);
+  const phone = Math.floor(Math.random()*900)+100;
+  document.getElementById('wh-order-id').textContent = orderId;
+  document.getElementById('wh-name').textContent = name.split(' ')[0];
+  document.getElementById('wh-product').textContent = product;
+  document.getElementById('wh-total').textContent = '$' + total;
+  document.getElementById('wh-phone').textContent = phone;
+  // reset steps
+  ['ws2','ws3','ws4'].forEach((id,i) => {
+    const el = document.getElementById(id);
+    const texts = ['Matching upsell product...','Personalizing message...','Sending SMS upsell...'];
+    el.innerHTML = i===0 ? '<div class="spinner"></div>' : (i+2);
+    el.className = i===0 ? 'oauth-step-icon active' : 'oauth-step-icon pending';
+    el.nextElementSibling.textContent = texts[i];
+    el.nextElementSibling.className = i===0 ? 'oauth-step-text active' : 'oauth-step-text';
+  });
+  modal.classList.add('show');
+  const upsellProduct = upsellProducts[Math.floor(Math.random()*upsellProducts.length)];
+  setTimeout(() => {
+    const ws2 = document.getElementById('ws2');
+    ws2.innerHTML = '✓'; ws2.className = 'oauth-step-icon done';
+    ws2.nextElementSibling.textContent = 'Matched: ' + upsellProduct + ' ✓';
+    ws2.nextElementSibling.className = 'oauth-step-text done';
+    const ws3 = document.getElementById('ws3');
+    ws3.innerHTML = '<div class="spinner"></div>'; ws3.className = 'oauth-step-icon active';
+    ws3.nextElementSibling.className = 'oauth-step-text active';
+  }, 1000);
+  setTimeout(() => {
+    const ws3 = document.getElementById('ws3');
+    ws3.innerHTML = '✓'; ws3.className = 'oauth-step-icon done';
+    ws3.nextElementSibling.textContent = 'Message personalized for ' + name.split(' ')[0] + ' ✓';
+    ws3.nextElementSibling.className = 'oauth-step-text done';
+    const ws4 = document.getElementById('ws4');
+    ws4.innerHTML = '<div class="spinner"></div>'; ws4.className = 'oauth-step-icon active';
+    ws4.nextElementSibling.className = 'oauth-step-text active';
+  }, 2000);
+  setTimeout(() => {
+    const ws4 = document.getElementById('ws4');
+    ws4.innerHTML = '✓'; ws4.className = 'oauth-step-icon done';
+    ws4.nextElementSibling.textContent = 'SMS sent to +1 (555) 0' + phone + ' ✓';
+    ws4.nextElementSibling.className = 'oauth-step-text done';
+    // Add to upsell table
+    state.upTriggered++;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><div class="customer-name-wrap"><div class="customer-avatar">${name.split(' ').map(n=>n[0]).join('')}</div>${name}</div></td><td class="mono">#${orderId} · $${total}</td><td><strong>${upsellProduct}</strong></td><td class="mono">Just now</td><td><span class="badge badge-yellow">Awaiting</span></td><td><button class="btn-secondary btn-sm" onclick="acceptUpsell(this,'${name.split(' ')[0]}',${(total*.15).toFixed(2)})">Accept</button></td>`;
+    const tbody = document.getElementById('upsell-tbody');
+    if (tbody.querySelector('td[colspan]')) tbody.innerHTML = '';
+    tbody.insertBefore(tr, tbody.firstChild);
+    updateUpsellMetrics();
+    // Add to activity
+    addActivity('🛒', 'amber', `Order <strong>#${orderId}</strong> — upsell message sent to ${name}`, 'Just now');
+    // Update auto log
+    const logEl = document.getElementById('auto-log');
+    if (logEl) {
+      const div = document.createElement('div');
+      div.style.cssText = 'padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);';
+      div.innerHTML = `<strong style="color:var(--text)">Order #${orderId}</strong> → Upsell triggered <span style="color:var(--text3)">Just now</span>`;
+      logEl.insertBefore(div, logEl.firstChild);
+    }
+  }, 3000);
+}
+
+function acceptUpsell(btn, name, amount) {
+  const row = btn.closest('tr');
+  row.querySelector('.badge').className = 'badge badge-green'; row.querySelector('.badge').textContent = 'Accepted ✓';
+  btn.remove();
+  state.upAccepted++;
+  state.upRevenue += parseFloat(amount);
+  state.metrics.upsell += parseFloat(amount);
+  updateUpsellMetrics();
+  addActivity('↑', 'purple', `<strong>${name}</strong> accepted upsell offer · +$${amount}`, 'Just now');
+  showToast('Upsell accepted! +$' + amount, 'success');
+}
+
+function updateUpsellMetrics() {
+  const rate = state.upTriggered > 0 ? Math.round(state.upAccepted/state.upTriggered*100) : 0;
+  const upT = document.getElementById('up-triggered'); if (upT) upT.textContent = state.upTriggered;
+  const upA = document.getElementById('up-accepted'); if (upA) upA.textContent = state.upAccepted;
+  const upR = document.getElementById('up-revenue'); if (upR) upR.textContent = '$' + state.upRevenue.toFixed(2);
+  const upRate = document.getElementById('up-rate'); if (upRate) upRate.textContent = rate + '% acceptance rate';
+  // update dashboard upsell metric
+  const mU = document.getElementById('m-upsell'); if (mU && state.metrics.upsell) mU.textContent = '$' + (state.metrics.upsell/1000).toFixed(1) + 'k';
+}
+
+function addActivity(icon, color, text, time) {
+  const feed = document.getElementById('activity-feed'); if (!feed) return;
+  const item = document.createElement('div'); item.className = 'activity-item fade-in';
+  item.innerHTML = `<div class="activity-icon ${color}">${icon}</div><div class="activity-text"><div class="activity-main">${text}</div><div class="activity-time">${time}</div></div>`;
+  feed.insertBefore(item, feed.firstChild);
+  if (feed.children.length > 6) feed.removeChild(feed.lastChild);
+}
+
+// ── QUIZ BUILDER ─────────────────────────────────────────────────
+let stepCount = 2;
+function addQuizStep() {
+  stepCount++;
+  const container = document.getElementById('quiz-steps-container');
+  const div = document.createElement('div'); div.className = 'quiz-step fade-in'; div.setAttribute('data-step', stepCount);
+  div.innerHTML = `<div class="quiz-step-header"><div class="step-num">${stepCount}</div><input class="form-input" value="New question" style="flex:1;font-weight:600;" placeholder="Question..."><button class="btn-secondary btn-sm" onclick="removeStep(this)" style="color:var(--danger);">✕</button></div><div class="quiz-answers"><div class="quiz-answer"><div class="quiz-answer-dot"></div><input class="quiz-answer-text" value="Answer A" style="border:none;background:transparent;outline:none;font-size:13px;flex:1;font-family:var(--font);"><span class="quiz-answer-product">→ Select product</span></div></div><button class="quiz-add-answer" onclick="addAnswer(this)">+ Add answer choice</button>`;
+  container.appendChild(div);
+}
+function removeStep(btn) { btn.closest('.quiz-step').remove(); }
+function addAnswer(btn) {
+  const answers = btn.previousElementSibling;
+  const div = document.createElement('div'); div.className = 'quiz-answer';
+  div.innerHTML = `<div class="quiz-answer-dot"></div><input class="quiz-answer-text" value="New answer" style="border:none;background:transparent;outline:none;font-size:13px;flex:1;font-family:var(--font);"><span class="quiz-answer-product">→ Select product</span>`;
+  answers.appendChild(div);
+}
+function saveQuiz() { showToast('✓ Quiz saved and activated!', 'success'); }
+function previewQuiz() { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); document.querySelectorAll('[id^="tab-quiz"]').forEach(t => t.style.display = 'none'); const el = document.getElementById('tab-quiz-preview'); if (el) el.style.display = 'block'; showToast('Showing SMS preview'); }
+function syncProducts() { showToast('↻ Syncing products from Shopify...'); setTimeout(() => showToast('✓ 24 products synced!', 'success'), 1500); }
+
+// ── SMS COMPOSE ──────────────────────────────────────────────────
+const msgInput = document.getElementById('compose-msg');
+if (msgInput) {
+  msgInput.addEventListener('input', function() {
+    const count = document.getElementById('char-count');
+    if (count) count.textContent = this.value.length + ' / 160 chars';
+    const preview = document.getElementById('compose-preview');
+    if (preview) preview.textContent = this.value.replace('{{name}}','Sarah').replace('{{product}}','Hydra Boost').replace('{{discount_code}}','SUMMER20');
+  });
+}
+function sendBroadcast() { showToast('📱 Broadcast sent to 1,247 customers!', 'success'); state.metrics.msgSent += 1247; const el = document.getElementById('stat-sent'); if (el) el.textContent = state.metrics.msgSent; }
+function previewMsg() { showToast('Preview updated in phone frame'); }
+
+// ── UGC ──────────────────────────────────────────────────────────
+function sendUGCRequest() { showToast('📸 UGC request sent to 156 recent buyers!', 'success'); addActivity('📸', 'blue', '<strong>UGC campaign</strong> sent to 156 recent buyers', 'Just now'); }
+function uploadUGC() { document.getElementById('ugc-file-input').click(); }
+function handleUGCUpload(input) {
+  if (!input.files.length) return;
+  const file = input.files[0];
+  const placeholder = document.getElementById('new-ugc-placeholder');
+  const nameEl = document.getElementById('new-ugc-name');
+  const productEl = document.getElementById('new-ugc-product');
+  nameEl.textContent = 'New Upload';
+  productEl.textContent = file.name.slice(0,20) + ' · Just now';
+  placeholder.style.display = 'block';
+  state.metrics.ugc++;
+  const ugcEl = document.getElementById('m-ugc'); if (ugcEl) ugcEl.textContent = state.metrics.ugc;
+  showToast('✓ UGC uploaded and linked to customer!', 'success');
+}
+
+// ── AUTOMATIONS ──────────────────────────────────────────────────
+function toggleRule(card) { card.classList.toggle('active-rule'); }
+function toggleFlow(cb, name) { showToast((cb.checked ? '✓ Enabled: ' : '⏸ Paused: ') + name, cb.checked ? 'success' : ''); }
+function testN8N() { showToast('📡 Sending test event to n8n...'); setTimeout(() => showToast('✓ n8n webhook responded 200 OK!', 'success'), 1500); }
+
+// ── SETTINGS ─────────────────────────────────────────────────────
+function saveSettings() { showToast('✓ Settings saved!', 'success'); }
+function saveUpsellSettings() { showToast('✓ Upsell template saved!', 'success'); }
+function syncShopify() { showToast('↻ Syncing from Shopify...'); setTimeout(() => { showToast('✓ Synced 1,247 customers · 342 orders', 'success'); }, 2000); }
+
+// ── MISC ─────────────────────────────────────────────────────────
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.modal-overlay').forEach(el => el.addEventListener('click', function(e) { if (e.target === this) this.classList.remove('show'); }));
+
+// ── TOAST ────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// ── INIT ─────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function() {
+  // 1. Check if returning from real Shopify OAuth callback (?code=&state=&shop=)
+  const isCallback = handleOAuthCallback();
+  if (isCallback) return;
+
+  // 2. Check sessionStorage for persisted session (page refresh)
+  const savedShop = sessionStorage.getItem('shopify_shop_domain');
+  const savedToken = sessionStorage.getItem('shopify_access_token');
+  if (savedShop && state.isInstalled) {
+    bootApp(savedShop, savedToken);
+    return;
+  }
+
+  // 3. Default: show auth page (real flow)
+  // Show auth page — user must connect their store
+  // Remove auto-boot; require real OAuth or demo mode
+  document.getElementById('auth-page').style.display = 'flex';
+  document.getElementById('main-app').style.display = 'none';
+
+  // Pulse the live indicator when dashboard is shown
+  const live = document.getElementById('live-indicator');
+  if (live) setInterval(() => live.style.opacity = live.style.opacity === '0.4' ? '1' : '0.4', 1200);
+});
+</script>
+</body>
+</html>
